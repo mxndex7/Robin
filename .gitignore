@@ -29,3 +29,5 @@ instancia.json
 
 /chatgpt-session.bin
 /.chatgpt-*.tmp
+retomadas.json
+.retomadas-*.tmp

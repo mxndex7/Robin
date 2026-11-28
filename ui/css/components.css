@@ -2389,6 +2389,45 @@
   font-size: var(--text-2xs);
 }
 
+.resume-points {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.resume-points__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.resume-points__list {
+  display: grid;
+  gap: var(--space-1);
+  max-height: 9rem;
+  overflow-y: auto;
+}
+
+.resume-points__list:empty {
+  display: none;
+}
+
+.resume-points__list .btn {
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.resume-points__list .btn[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.resume-points .resume-points__summary {
+  height: auto;
+  min-height: 7rem;
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+}
+
 .field-label {
   display: block;
   margin-bottom: var(--space-2);

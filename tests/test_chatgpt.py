@@ -231,3 +231,35 @@ def test_chatgpt_consulta_pasta_com_ferramenta_do_turno(files, events, monkeypat
     result = robin.send_message("Diga olá")
     events.wait("onDone", result["gen_id"])
     assert "MARCADOR-ARQUIVO-LOCAL" not in repr(packets[2]["input"])
+
+
+def test_rascunho_de_retomada_usa_so_a_conversa_no_chatgpt(files, events, monkeypatch):
+    from conftest import FakeWindow
+
+    files.memory.write_text("NUCLEO-PRIVADO-SINTETICO", encoding="utf-8")
+    account = chatgpt_auth.ChatGPTAccount(files.dir / chatgpt_auth.SESSION_FILE)
+    account._save(account._with_tokens({"client_id": "oaiapp_robin_test", "subject": "test"}, _tokens()))
+    requests = []
+
+    @contextmanager
+    def stream(_method, _url, *, json, headers, **_options):
+        assert headers["Authorization"] == "Bearer access-for-test"
+        requests.append(json)
+        answer = "Próximo passo: testar." if len(requests) > 1 else "Acertamos o próximo teste."
+        yield _SSE({"type": "response.output_text.delta", "delta": answer},
+                   {"type": "response.completed", "response": {"output": []}})
+
+    monkeypatch.setattr(chatgpt.httpx, "stream", stream)
+    robin = api.RobinAPI()
+    robin._attach(FakeWindow(events), None)
+    assert robin.get_state()["provider"] == "chatgpt"
+    result = robin.send_message("CONVERSA-PROJETO-SINTETICO")
+    events.wait("onDone", result["gen_id"])
+    context = robin.get_state()["attachments"]["context"]
+    assert robin.prepare_resume_point(context)["summary"] == "Próximo passo: testar."
+    assert len(requests) == 2
+    draft = requests[1]
+    assert draft["store"] is False and "tools" not in draft
+    assert "CONVERSA-PROJETO-SINTETICO" in repr(draft["input"])
+    assert "NUCLEO-PRIVADO-SINTETICO" not in repr(draft)
+    assert not robin.list_resume_points()["items"]

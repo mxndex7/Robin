@@ -205,12 +205,12 @@ export function createComposer({ onSubmit, onStop, limits, changeFolder }) {
     focus() {
       input.focus();
     },
-    setText(text) {
-      input.value = text;
+    setText(text, { append = false } = {}) {
+      input.value = append && input.value.trim() ? `${input.value}\n\n${text}` : text;
       autosize();
       update();
       input.focus();
-      input.setSelectionRange(text.length, text.length);
+      input.setSelectionRange(input.value.length, input.value.length);
     },
     clear() {
       input.value = "";

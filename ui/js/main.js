@@ -12,6 +12,7 @@ import { createModelPicker } from "./models.js";
 import { hasOpenLayer } from "./overlay.js";
 import { createPalette } from "./palette.js";
 import { measureSmoothness } from "./perf.js";
+import { createResumePoints, resumeActionFor } from "./resume-points.js";
 import { createSidebar } from "./sidebar.js";
 import { PALETTES, initTheme, onThemeChange, setPalette, toggleTheme } from "./theme.js";
 import { initTitlebar, setStatus } from "./titlebar.js";
@@ -102,7 +103,12 @@ async function init() {
   sidebar.setCloud(state.cloud);
 
   const composer = createComposer({
-    onSubmit: (text, files, context, folderId) => chat.send(text, files, context, folderId),
+    onSubmit: (text, files, context, folderId) => {
+      const action = state.resume_points && !files.length ? resumeActionFor(text) : "";
+      if (!action) return chat.send(text, files, context, folderId);
+      composer.clear();
+      return resume.open(action, context);
+    },
     onStop: () => chat.stop(),
     limits: state.attachments,
     changeFolder: async (context, removeId, isCurrent) => {
@@ -113,8 +119,10 @@ async function init() {
   });
   const modelPicker = createModelPicker();
   let chat;
+  let currentState = state;
   function applyProvider(next) {
     if (!next) return;
+    currentState = next;
     if (next.model) modelPicker.setProvider(next.provider, next.model);
     composer.setAttachmentContext(next.attachments?.context);
     composer.setFolder(next.project_folder, next.folder_picker);
@@ -123,6 +131,14 @@ async function init() {
   }
   applyProvider(state);
   chat = createChat({ composer, onModelChanged: (model) => modelPicker.setCurrent(model), onProviderChanged: applyProvider });
+  const resume = createResumePoints({
+    context: () => currentState.attachments?.context,
+    canDraft: () => currentState.has_key && chat.hasMessages && !chat.generating,
+    onUse: (text) => composer.setText(text, { append: true }),
+  });
+  const resumeButton = $("#open-resume-points");
+  resumeButton.hidden = !state.resume_points;
+  resumeButton.addEventListener("click", () => resume.open());
   const settings = createSettings({
     onProviderChanged: applyProvider,
     onSyncChanged: (enabled) => sidebar.setSyncEnabled(enabled),
@@ -157,6 +173,7 @@ async function init() {
     { label: "Alternar painel lateral", iconName: "panel-left", shortcut: "Ctrl B", keywords: "sidebar painel memória conversas", run: () => sidebar.toggle() },
     { label: "Ver conversas", iconName: "message", keywords: "lateral histórico antigas", run: () => sidebar.showPanel("conversations") },
     { label: "Ver memória", iconName: "save", keywords: "lateral guardado anotado lembrar tarefas", run: () => sidebar.showPanel("memory") },
+    { label: "Pontos de retomada", iconName: "rotate-ccw", keywords: "projeto continuar onde paramos", when: () => state.resume_points, run: () => resume.open() },
     { label: "Editar núcleo", iconName: "pencil", keywords: "lateral memory.md núcleo editar", run: () => sidebar.showPanel("core") },
     // Só depois de uma carga bem-sucedida: salvar um editor vazio apagaria o memory.md.
     { label: "Salvar memória", iconName: "save", shortcut: "Ctrl S", keywords: "memory.md", when: () => sidebar.canSave, run: () => sidebar.save() },

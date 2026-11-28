@@ -228,6 +228,9 @@
           <button class="icon-btn" id="header-new-chat" aria-label="Nova conversa (Ctrl+L)">
             <svg class="icon"><use href="#i-square-pen" /></svg>
           </button>
+          <button class="icon-btn" id="open-resume-points" type="button" aria-label="Pontos de retomada" title="Pontos de retomada" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw" /></svg>
+          </button>
           <button class="icon-btn" id="open-settings" aria-label="Configurações">
             <svg class="icon"><use href="#i-settings" /></svg>
           </button>
@@ -470,6 +473,47 @@
         </div>
 
         <p class="modal__footer" id="settings-footer">Robin</p>
+      </section>
+    </div>
+
+    <div class="overlay" id="resume-overlay" hidden>
+      <div class="overlay__backdrop"></div>
+      <section class="modal" id="resume-modal" role="dialog" aria-modal="true" aria-labelledby="resume-title">
+        <header class="modal__header">
+          <h2 class="modal__title" id="resume-title">Pontos de retomada</h2>
+          <button class="icon-btn icon-btn--sm" id="resume-close" type="button" aria-label="Fechar">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-x" /></svg>
+          </button>
+        </header>
+        <div class="modal__section resume-points">
+          <div class="resume-points__actions">
+            <button class="btn btn--secondary btn--sm" id="resume-new" type="button">Novo ponto</button>
+          </div>
+          <div class="resume-points__list" id="resume-list" aria-label="Projetos salvos"></div>
+          <p class="field-hint" id="resume-empty" hidden>Nenhum ponto salvo neste PC.</p>
+        </div>
+        <form class="modal__section resume-points" id="resume-form">
+          <div>
+            <label class="field-label" for="resume-project">Projeto</label>
+            <input class="input" id="resume-project" required maxlength="100" autocomplete="off">
+          </div>
+          <div>
+            <label class="field-label" for="resume-summary">Resumo</label>
+            <textarea class="input resume-points__summary" id="resume-summary" rows="6" required maxlength="4000"
+              placeholder="Decisões, pendências, arquivos e próximo passo"></textarea>
+          </div>
+          <div class="resume-points__actions">
+            <button class="btn btn--secondary btn--sm" id="resume-draft" type="button">Sugerir com esta conversa</button>
+            <button class="btn btn--primary btn--sm" id="resume-save" type="submit">Salvar ponto</button>
+          </div>
+          <div class="resume-points__actions" id="resume-existing" hidden>
+            <button class="btn btn--secondary btn--sm" id="resume-use" type="button">Usar no chat</button>
+            <button class="btn btn--secondary btn--sm" id="resume-delete" type="button" aria-label="Excluir ponto">Excluir</button>
+          </div>
+          <p class="field-hint" id="resume-status" role="status"></p>
+          <p class="field-error" id="resume-error" role="alert" hidden></p>
+        </form>
+        <p class="modal__footer">Pontos salvos neste PC. Ao usar um ponto no chat, você revisa antes de enviar.</p>
       </section>
     </div>
 

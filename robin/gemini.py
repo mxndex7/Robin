@@ -8,6 +8,8 @@ ferramentas já executadas não rodam de novo. Regenerar mantém o mesmo Turn (t
 de ações e request_id impedem que uma ação rode duas vezes no mesmo turno do usuário.
 """
 
+from functools import partial
+import json
 import logging
 import math
 import queue
@@ -22,6 +24,7 @@ from google import genai
 from google.genai import errors, types
 
 from .project_folder import FOLDER_TOOLS, ProjectFolder
+from .resume_points import DRAFT_INSTRUCTION, SUMMARY_LIMIT
 from .config import (
     DEFAULT_MODEL,
     EMBEDDING_DIMENSIONS,
@@ -410,6 +413,45 @@ class GeminiService:
             self._chat = self._new_chat(_text_history(messages)) if self._client else None
 
     # ---------- geração ----------
+
+    def resume_request(self, excerpt: list[dict]) -> Callable[[], str]:
+        """Captura cliente e modelo para um rascunho avulso, sem ferramentas ou memória."""
+        with self._lock:
+            if not self._client:
+                raise GeminiError("no_key", self._no_connection)
+            if self._active:
+                raise GeminiError("busy", "Aguarde a resposta atual ou pare a geração.")
+            model = self._model
+            chat = self._client.chats.create(model=model, config=_generate_config(model, DRAFT_INSTRUCTION), history=[])
+        return partial(self._make_resume_draft, chat, model, excerpt)
+
+    def _make_resume_draft(self, chat: Any, model: str, excerpt: list[dict]) -> str:
+        delay = self._limiter.delay(model)
+        if delay:
+            raise GeminiError("rate_limit", f"Aguarde cerca de {math.ceil(delay)} s para pedir outro rascunho.")
+        self._limiter.record(model)
+        chunks: queue.Queue = queue.Queue()
+        abandon = threading.Event()
+        message = "Conversa para resumir (JSON):\n" + json.dumps(excerpt, ensure_ascii=False)
+        threading.Thread(target=_pump, args=(chat, message, chunks, abandon), daemon=True).start()
+        text = ""
+        deadline = time.monotonic() + WATCHDOG_SECONDS
+        try:
+            while remaining := max(0, deadline - time.monotonic()):
+                kind, payload = chunks.get(timeout=remaining)
+                if kind == "end":
+                    return text.strip()
+                if kind == "error":
+                    error = self._stream_error(payload, model, private=True)
+                    raise GeminiError(error.code, "O provedor não conseguiu preparar o rascunho.") from None
+                text += _chunk_parts(payload)[0]
+                if len(text) >= SUMMARY_LIMIT:
+                    return text[:SUMMARY_LIMIT].strip()
+        except queue.Empty:
+            pass
+        finally:
+            abandon.set()
+        raise GeminiError("timeout", "O provedor demorou para preparar o rascunho. Tente de novo.")
 
     def send(self, text: str, gen_id: int, *, memory_read_only: bool = False,
              folder: Optional[ProjectFolder] = None) -> None:

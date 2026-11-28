@@ -140,6 +140,14 @@ Por mensagem, a leitura fica limitada a 12 arquivos, até 16 KB por arquivo e 64
 
 O provedor recebe os nomes listados e os trechos consultados. O Robin guarda a mensagem e a resposta no histórico. Se a resposta citar um trecho, ele segue as regras de armazenamento e sincronização da conversa.
 
+### Pontos de retomada
+
+No chat, digite **“Robin, guarda onde a gente parou”** para pedir um rascunho. O provedor ativo recebe os trechos recentes da conversa aberta para sugerir decisões, pendências, arquivos relevantes e o próximo passo. Revise o texto, dê um nome ao projeto e clique em **Salvar ponto**. Também é possível escrever o resumo manualmente pelo botão **Pontos de retomada** do cabeçalho.
+
+Em outra conversa, digite **“Vamos continuar o projeto”** ou abra **Pontos de retomada**. Escolha o projeto e clique em **Usar no chat** para colocar o resumo no campo de mensagem. Você pode revisar antes de enviar ao ChatGPT ou ao Gemini. Se precisar consultar arquivos, selecione a pasta de novo.
+
+Os pontos são guardados somente neste PC, em `retomadas.json` na pasta de dados do Robin. Cada projeto tem um ponto editável. A geração do rascunho usa a cota do provedor ativo.
+
 ### Conversas
 
 Toda conversa fica guardada neste PC, em `conversas\`, um arquivo por conversa: a mensagem na hora de enviar e a resposta no fim (com as ações, parada ou erro; regenerar troca a última resposta).

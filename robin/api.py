@@ -50,6 +50,7 @@ from .config import (
 from . import cloud_mock, timing
 from .attachments import attachment_limits, message_with_attachments, text_attachments
 from .project_folder import ProjectFolder
+from .resume_points import RESUME_FILE, ResumeConflict, ResumePoints, draft_excerpt
 from .brain import BrainError, LocalStore, StaleError
 from .build import current_build
 from .chatgpt import ChatGPTService, DEFAULT_CHATGPT_MODEL
@@ -104,6 +105,8 @@ class RobinAPI:
         self._gen_ids = itertools.count(1)
         self._mock = MOCK
         self._chat_lock = threading.RLock()
+        self._resume_lock = threading.Lock()
+        self._resume_points = ResumePoints(DATA_DIR / RESUME_FILE)
         self._attachment_turn: Optional[str] = None
         self._attachment_scope = secrets.token_hex(16)
         self._folder: Optional[tuple[str, str, ProjectFolder]] = None
@@ -493,6 +496,7 @@ class RobinAPI:
             "attachments": {**attachment_limits(), "context": self._attachment_context()},
             "project_folder": {"id": folder[0], "name": folder[2].name} if folder else None,
             "folder_picker": self._window is not None and os.name == "nt",
+            "resume_points": True,
             "has_key": self._chat_connection_error() is None,
             "can_regenerate": self._can_regenerate(),
             "mock": self._mock,
@@ -607,6 +611,67 @@ class RobinAPI:
                 logger.exception("regenerate falhou")
                 return _error("internal", f"Falha interna ao regenerar: {type(error).__name__}. Detalhes no robin.log.")
             return {"ok": True, "gen_id": gen_id}
+
+    # ---------- pontos de retomada ----------
+
+    def list_resume_points(self) -> dict:
+        try:
+            return {"ok": True, "items": self._resume_points.list()}
+        except OSError:
+            return _error("io", "Não foi possível abrir os pontos de retomada neste PC.")
+
+    def save_resume_point(self, project: str, summary: str, point_id: str = "", revision: int = 0) -> dict:
+        try:
+            return {"ok": True, "item": self._resume_points.save(project, summary, point_id, revision)}
+        except ResumeConflict as error:
+            return _error("conflict", str(error))
+        except ValueError as error:
+            return _error("invalid", str(error))
+        except OSError:
+            return _error("io", "Não foi possível salvar o ponto de retomada neste PC.")
+
+    def delete_resume_point(self, point_id: str, revision: int) -> dict:
+        try:
+            self._resume_points.delete(point_id, revision)
+            return {"ok": True}
+        except ResumeConflict as error:
+            return _error("conflict", str(error))
+        except ValueError as error:
+            return _error("invalid", str(error))
+        except OSError:
+            return _error("io", "Não foi possível excluir o ponto de retomada neste PC.")
+
+    def prepare_resume_point(self, context: str) -> dict:
+        if not self._resume_lock.acquire(blocking=False):
+            return _error("busy", "Já há um rascunho sendo preparado.")
+        try:
+            with self._chat_lock:
+                if context != self._attachment_context():
+                    return _error("resume_context", "A conversa ou o provedor mudou. Peça o rascunho novamente.")
+                if error := self._chat_connection_error():
+                    return error
+                current_id = self._recorder.current_id
+                conversation = self._conversations.get(current_id) if current_id else None
+                excerpt = draft_excerpt(conversation["messages"]) if conversation else []
+                if not excerpt:
+                    return _error("empty", "Converse sobre o projeto antes de pedir um rascunho.")
+                folder = self._selected_folder()
+                project = folder[2].name if folder else conversation["title"]
+                request = self._service.resume_request(excerpt)
+            summary = request()
+            with self._chat_lock:
+                if context != self._attachment_context():
+                    return _error("resume_context", "A conversa ou o provedor mudou. Peça o rascunho novamente.")
+            if not summary:
+                return _error("empty_response", "O provedor devolveu um rascunho vazio.")
+            return {"ok": True, "project": project, "summary": summary}
+        except GeminiError as error:
+            return _error(error.code, error.message)
+        except Exception as error:
+            logger.warning("Falha ao preparar ponto de retomada (%s)", type(error).__name__)
+            return _error("internal", "Não foi possível preparar o rascunho.")
+        finally:
+            self._resume_lock.release()
 
     # ---------- conversas guardadas ----------
 
