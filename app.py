@@ -169,7 +169,7 @@ def main() -> None:
         # Roda na thread da interface, antes do primeiro Show(): a barra nativa nunca aparece.
         frame = WindowFrame(window, config.FRAME_MODE, theme, palette)
         frame.install()
-        desktop = Desktop(window, frame, api._emit, key, on_summon=api._on_summon)
+        desktop = Desktop(window, frame, api._emit, key, on_summon=api._on_summon, save_capture=api.save_capture)
         desktop.start()
         api._attach(window, frame, desktop)
 

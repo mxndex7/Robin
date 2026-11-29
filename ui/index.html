@@ -231,6 +231,9 @@
           <button class="icon-btn" id="open-resume-points" type="button" aria-label="Pontos de retomada" title="Pontos de retomada" hidden>
             <svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw" /></svg>
           </button>
+          <button class="icon-btn" id="open-captures" type="button" aria-label="Capturas rápidas" title="Capturas rápidas" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-pencil" /></svg>
+          </button>
           <button class="icon-btn" id="open-settings" aria-label="Configurações">
             <svg class="icon"><use href="#i-settings" /></svg>
           </button>
@@ -413,6 +416,20 @@
           <p class="field-error" id="hotkey-error" role="alert" hidden></p>
           <p class="field-note" id="hotkey-help">Clique no campo e pressione a combinação: <span class="mono">Ctrl</span>, <span class="mono">Alt</span> ou <span class="mono">Win</span> e uma tecla.</p>
 
+          <div id="capture-hotkey-setting" hidden>
+            <div class="setting-row setting-row--spaced">
+              <div class="setting-row__text">
+                <p class="setting-row__title" id="capture-hotkey-label">Atalho da captura rápida</p>
+                <p class="field-hint">Abre só a barra de anotação, mesmo com o Robin na bandeja.</p>
+              </div>
+              <div class="hotkey-field">
+                <input class="input input--hotkey" id="capture-hotkey-input" readonly spellcheck="false" aria-labelledby="capture-hotkey-label" aria-describedby="hotkey-help" />
+                <button class="btn btn--secondary btn--sm" id="capture-hotkey-save" type="button" disabled>Salvar</button>
+              </div>
+            </div>
+            <p class="field-error" id="capture-hotkey-error" role="alert" hidden></p>
+          </div>
+
           <div class="setting-row setting-row--spaced">
             <div class="setting-row__text">
               <p class="setting-row__title">Iniciar com o Windows</p>
@@ -523,6 +540,29 @@
           <p class="field-error" id="resume-error" role="alert" hidden></p>
         </form>
         <p class="modal__footer">Pontos salvos neste PC. Ao usar um ponto no chat, você revisa antes de enviar.</p>
+      </section>
+    </div>
+
+    <div class="overlay" id="captures-overlay" hidden>
+      <div class="overlay__backdrop"></div>
+      <section class="modal" id="captures-modal" role="dialog" aria-modal="true" aria-labelledby="captures-title">
+        <header class="modal__header">
+          <h2 class="modal__title" id="captures-title">Capturas rápidas</h2>
+          <button class="icon-btn icon-btn--sm" id="captures-close" type="button" aria-label="Fechar">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-x" /></svg>
+          </button>
+        </header>
+        <div class="modal__section captures-panel">
+          <div class="captures-panel__controls">
+            <div class="captures-panel__filters" role="group" aria-label="Filtrar capturas">
+              <button class="btn btn--secondary btn--sm" id="captures-pending" type="button" aria-pressed="true">Para revisar</button>
+              <button class="btn btn--secondary btn--sm" id="captures-resolved" type="button" aria-pressed="false">Resolvidas</button>
+            </div>
+            <button class="btn btn--primary btn--sm" id="captures-add" type="button">Anotar rápido</button>
+          </div>
+          <p class="field-hint" id="captures-status" role="status"></p>
+          <ul class="captures-panel__list" id="captures-list" aria-label="Anotações"></ul>
+        </div>
       </section>
     </div>
 

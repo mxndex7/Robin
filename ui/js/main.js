@@ -1,6 +1,7 @@
 // Ponto de entrada da interface: liga os módulos e os atalhos globais.
 
 import { call, on, ready } from "./bridge.js";
+import { createCaptures } from "./captures.js";
 import { createChat } from "./chat.js";
 import { cloudNotice } from "./cloud.js";
 import { createComposer } from "./composer.js";
@@ -140,6 +141,10 @@ async function init() {
   const resumeButton = $("#open-resume-points");
   resumeButton.hidden = !state.resume_points;
   resumeButton.addEventListener("click", () => resume.open());
+  const captures = createCaptures();
+  const capturesButton = $("#open-captures");
+  capturesButton.hidden = !state.capture_available;
+  capturesButton.addEventListener("click", captures.open);
   const settings = createSettings({
     onProviderChanged: applyProvider,
     onSyncChanged: (enabled) => sidebar.setSyncEnabled(enabled),
@@ -175,6 +180,8 @@ async function init() {
     { label: "Ver conversas", iconName: "message", keywords: "lateral histórico antigas", run: () => sidebar.showPanel("conversations") },
     { label: "Ver memória", iconName: "save", keywords: "lateral guardado anotado lembrar tarefas", run: () => sidebar.showPanel("memory") },
     { label: "Pontos de retomada", iconName: "rotate-ccw", keywords: "projeto continuar onde paramos", when: () => state.resume_points, run: () => resume.open() },
+    { label: "Anotar rápido", iconName: "pencil", keywords: "captura ideia lembrete", when: () => state.capture_available, run: captures.quickCapture },
+    { label: "Capturas rápidas", iconName: "pencil", keywords: "anotações rever revisar", when: () => state.capture_available, run: captures.open },
     { label: "Editar núcleo", iconName: "pencil", keywords: "lateral memory.md núcleo editar", run: () => sidebar.showPanel("core") },
     // Só depois de uma carga bem-sucedida: salvar um editor vazio apagaria o memory.md.
     { label: "Salvar memória", iconName: "save", shortcut: "Ctrl S", keywords: "memory.md", when: () => sidebar.canSave, run: () => sidebar.save() },

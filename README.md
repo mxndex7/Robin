@@ -187,6 +187,12 @@ Por mensagem, a leitura fica limitada a 12 arquivos, até 16 KB por arquivo e 64
 
 O provedor recebe os nomes listados e os trechos consultados. O Robin guarda a mensagem e a resposta no histórico. Se a resposta citar um trecho, ele segue as regras de armazenamento e sincronização da conversa.
 
+### Captura rápida
+
+Com o Robin aberto ou na bandeja do Windows, pressione **Ctrl+Alt+N** para abrir uma barra de anotação. Digite e pressione **Enter** para salvar. Use **Esc** para cancelar. O menu da bandeja e os comandos do Robin também têm a opção **Anotar rápido**. Você pode trocar o atalho da captura em **Configurações**.
+
+Abra **Capturas rápidas** no cabeçalho para ver a lista **Para revisar**. Marque uma anotação como resolvida quando terminar e use **Resolvidas** para reabri-la se precisar. As anotações ficam em `capturas.json` na pasta de dados do Robin e funcionam sem provedor conectado.
+
 ### Pontos de retomada
 
 No chat, digite **“Robin, guarda onde a gente parou”** para pedir um rascunho. O provedor ativo recebe os trechos recentes da conversa aberta para sugerir decisões, pendências, arquivos relevantes e o próximo passo. Revise o texto, dê um nome ao projeto e clique em **Salvar ponto**. Também é possível escrever o resumo manualmente pelo botão **Pontos de retomada** do cabeçalho.

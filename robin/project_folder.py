@@ -11,6 +11,7 @@ from struct import Struct
 import unicodedata
 
 from .attachments import BASENAMES, EXTENSIONS, MAX_FILE_BYTES
+from .captures import CAPTURES_FILE
 from .resume_points import RESUME_FILE
 
 
@@ -20,7 +21,7 @@ FOLDER_TOOLS = {
 }
 _PRIVATE_NAMES = {
     "appdata", "brain.json", "conversas", "conversations", "credentials", "credentials.json", "memory.md",
-    "node_modules", RESUME_FILE, "robin.log", "secrets", "secrets.json", "secrets.toml", "__pycache__",
+    "node_modules", CAPTURES_FILE, RESUME_FILE, "robin.log", "secrets", "secrets.json", "secrets.toml", "__pycache__",
 }
 _FILE_READ_LIMIT = 12
 _MAX_CALLS = 18

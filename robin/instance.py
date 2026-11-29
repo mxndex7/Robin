@@ -150,10 +150,13 @@ class MessageWindow:
     """Janela só de mensagens numa thread própria. Os callbacks rodam numa thread curta à parte, para
     o laço de mensagens nunca ficar preso esperando a interface."""
 
-    def __init__(self, key: str, on_hotkey: Callable[[], None], on_show: Callable[[], None], on_quit: Callable[[], None]):
+    def __init__(self, key: str, on_hotkey: Callable[[], None], on_show: Callable[[], None],
+                 on_quit: Callable[[], None], on_capture: Optional[Callable[[], None]] = None):
         self._key = key
         self._handlers = {WM_ROBIN_SHOW: on_show, WM_ROBIN_QUIT: on_quit}
-        self._on_hotkey = on_hotkey
+        self._actions = {"main": on_hotkey}
+        if on_capture is not None:
+            self._actions["capture"] = on_capture
         self._class_name = f"RobinMessageWindow{next(_class_ids)}"
         self._proc = WNDPROC(self._wndproc)  # referência mantida viva de propósito
         self._hwnd = None
@@ -161,8 +164,7 @@ class MessageWindow:
         self._thread: Optional[threading.Thread] = None
         self._requests: queue.Queue = queue.Queue()
         self._hotkey_ids = itertools.count(1)
-        self._hotkey_id = 0
-        self._hotkey: Optional[Hotkey] = None
+        self._hotkeys: dict[str, tuple[int, Hotkey]] = {}
 
     def start(self, timeout: float = 5.0) -> None:
         self._thread = threading.Thread(target=self._run, name="robin-mensagens", daemon=True)
@@ -176,11 +178,14 @@ class MessageWindow:
         if self._thread:
             self._thread.join(timeout)
 
-    def register(self, hotkey: Hotkey, timeout: float = 5.0) -> Optional[str]:
+    def register(self, hotkey: Hotkey, timeout: float = 5.0, *, capture: bool = False) -> Optional[str]:
         """Troca o atalho global. Devolve None ou a mensagem de erro; se falhar, o anterior continua."""
         done = threading.Event()
         result: dict = {}
-        self._requests.put((hotkey, done, result))
+        action = "capture" if capture else "main"
+        if action not in self._actions:
+            return "A captura rápida não está disponível."
+        self._requests.put((action, hotkey, done, result))
         _user32.PostMessageW(self._hwnd, _WM_ROBIN_HOTKEY, 0, 0)
         if not done.wait(timeout):
             return "O atalho global não respondeu."
@@ -210,8 +215,11 @@ class MessageWindow:
 
     def _wndproc(self, hwnd, msg, wparam, lparam):
         try:
-            if msg == WM_HOTKEY and wparam == self._hotkey_id:
-                self._dispatch(self._on_hotkey)
+            if msg == WM_HOTKEY:
+                for action, (hotkey_id, _) in self._hotkeys.items():
+                    if wparam == hotkey_id:
+                        self._dispatch(self._actions[action])
+                        break
                 return 0
             if msg in self._handlers:
                 self._dispatch(self._handlers[msg])
@@ -223,8 +231,9 @@ class MessageWindow:
                 _user32.DestroyWindow(hwnd)
                 return 0
             if msg == WM_DESTROY:
-                if self._hotkey_id:
-                    _user32.UnregisterHotKey(hwnd, self._hotkey_id)
+                for hotkey_id, _ in self._hotkeys.values():
+                    _user32.UnregisterHotKey(hwnd, hotkey_id)
+                self._hotkeys.clear()
                 self._hwnd = None
                 _user32.PostQuitMessage(0)
                 return 0
@@ -239,23 +248,26 @@ class MessageWindow:
     def _apply_requests(self, hwnd) -> None:
         while True:
             try:
-                hotkey, done, result = self._requests.get_nowait()
+                action, hotkey, done, result = self._requests.get_nowait()
             except queue.Empty:
                 return
-            result["error"] = self._swap_hotkey(hwnd, hotkey)
+            result["error"] = self._swap_hotkey(hwnd, action, hotkey)
             done.set()
 
-    def _swap_hotkey(self, hwnd, hotkey: Hotkey) -> Optional[str]:
+    def _swap_hotkey(self, hwnd, action: str, hotkey: Hotkey) -> Optional[str]:
         """Registra o novo antes de soltar o atual: se o novo estiver em uso, nada muda."""
-        if self._hotkey and self._hotkey.text == hotkey.text:
+        old = self._hotkeys.get(action)
+        if old and old[1] == hotkey:
             return None
+        if any(registered == hotkey for _, registered in self._hotkeys.values()):
+            return f"{hotkey.text} já é usado por outro atalho do Robin."
         new_id = next(self._hotkey_ids)
         if not _user32.RegisterHotKey(hwnd, new_id, hotkey.modifiers | MOD_NOREPEAT, hotkey.vk):
             error = ctypes.get_last_error()
             if error == ERROR_HOTKEY_ALREADY_REGISTERED:
                 return f"{hotkey.text} já está em uso por outro programa."
             return f"Não foi possível registrar {hotkey.text} (erro {error})."
-        if self._hotkey_id:
-            _user32.UnregisterHotKey(hwnd, self._hotkey_id)
-        self._hotkey_id, self._hotkey = new_id, hotkey
+        if old:
+            _user32.UnregisterHotKey(hwnd, old[0])
+        self._hotkeys[action] = (new_id, hotkey)
         return None

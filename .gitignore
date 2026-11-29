@@ -31,3 +31,5 @@ instancia.json
 /.chatgpt-*.tmp
 retomadas.json
 .retomadas-*.tmp
+capturas.json
+.capturas-*.tmp

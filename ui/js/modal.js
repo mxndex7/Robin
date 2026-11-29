@@ -5,6 +5,7 @@
 // (desligado por padrão; só disponível quando a pasta de dados é um repositório e sem o Supabase).
 
 import { call } from "./bridge.js";
+import { createHotkeyEditor } from "./hotkey-editor.js";
 import { describeCloud } from "./cloud.js";
 import { animateIn, animateOut, fadeBackdrop, openLayer, trapFocus } from "./overlay.js";
 import { PALETTES, onThemeChange, setPalette, setThemeChoice } from "./theme.js";
@@ -36,9 +37,9 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
   const dataDir = document.getElementById("data-dir");
   const openDataDir = document.getElementById("open-data-dir");
   const footer = document.getElementById("settings-footer");
-  const hotkeyInput = document.getElementById("hotkey-input");
-  const hotkeySave = document.getElementById("hotkey-save");
-  const hotkeyError = document.getElementById("hotkey-error");
+  const hotkey = createHotkeyEditor("hotkey", "set_hotkey");
+  const captureHotkey = createHotkeyEditor("capture-hotkey", "set_capture_hotkey");
+  const captureHotkeySetting = document.getElementById("capture-hotkey-setting");
   const autostartSwitch = document.getElementById("autostart-switch");
   const autostartHint = document.getElementById("autostart-hint");
   const cloudForm = document.getElementById("cloud-form");
@@ -55,8 +56,6 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
 
   let close = null;
   let busy = false;
-  let savedHotkey = "";
-  let capturedHotkey = "";
   let savedUrl = "";
   let hasCloudKey = false;
   let disconnectTimer = 0;
@@ -165,19 +164,6 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
     dataDir.title = path || "";
   }
 
-  function setHotkeyError(message) {
-    hotkeyError.hidden = !message;
-    hotkeyError.textContent = message || "";
-  }
-
-  function setHotkey({ hotkey, hotkey_error: error }) {
-    savedHotkey = hotkey || "";
-    capturedHotkey = "";
-    hotkeyInput.value = savedHotkey;
-    hotkeySave.disabled = true;
-    setHotkeyError(error);
-  }
-
   function setAutostart({ autostart, autostart_available: available }) {
     autostartSwitch.setAttribute("aria-checked", String(Boolean(autostart && available)));
     autostartSwitch.disabled = !available;
@@ -239,7 +225,9 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
     setCloud(settings);
     setGit(settings);
     setDataDir(settings.data_dir);
-    setHotkey(settings);
+    hotkey.set(settings.hotkey, settings.hotkey_error);
+    captureHotkeySetting.hidden = !settings.capture_available;
+    captureHotkey.set(settings.capture_hotkey, settings.capture_hotkey_error);
     setAutostart(settings);
     // Origem e build: deixa claro se esta janela é o exe (e de quando) ou o código-fonte (qual commit).
     const build = settings.build?.label ? ` • ${settings.build.label}` : "";
@@ -366,56 +354,6 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
     toast("Supabase desconectado: a memória volta a ficar só neste PC");
   });
   cloudDisconnect.addEventListener("blur", resetDisconnect);
-
-  // ---------- atalho global: captura da combinação ----------
-
-  const NAMED_KEYS = {
-    Space: "Space", Tab: "Tab", PageUp: "PageUp", PageDown: "PageDown", Home: "Home", End: "End",
-    Insert: "Insert", Delete: "Delete", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right",
-  };
-
-  // Pela posição física (event.code), como o código virtual do RegisterHotKey.
-  function keyName(code) {
-    const match = /^Key([A-Z])$/.exec(code) || /^Digit(\d)$/.exec(code);
-    if (match) return match[1];
-    if (/^F\d{1,2}$/.test(code)) return code;
-    return NAMED_KEYS[code] || "";
-  }
-
-  hotkeyInput.addEventListener("keydown", (event) => {
-    const plainTab = event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey;
-    if (event.key === "Escape" || plainTab) return; // Esc fecha o modal; Tab navega
-    event.preventDefault();
-    event.stopPropagation(); // os atalhos do app (Ctrl+K, Ctrl+S...) não disparam durante a captura
-    const modifiers = [event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift", event.metaKey && "Win"].filter(Boolean);
-    const key = keyName(event.code);
-    if (!key) {
-      hotkeyInput.value = modifiers.length ? `${modifiers.join("+")}+…` : capturedHotkey || savedHotkey;
-      return;
-    }
-    capturedHotkey = [...modifiers, key].join("+");
-    hotkeyInput.value = capturedHotkey;
-    hotkeySave.disabled = capturedHotkey === savedHotkey;
-    setHotkeyError("");
-  });
-
-  // Soltou só os modificadores: volta a mostrar a última combinação completa.
-  hotkeyInput.addEventListener("keyup", () => {
-    if (hotkeyInput.value.endsWith("…")) hotkeyInput.value = capturedHotkey || savedHotkey;
-  });
-
-  hotkeySave.addEventListener("click", async () => {
-    if (!capturedHotkey) return;
-    hotkeySave.disabled = true;
-    const result = await call("set_hotkey", capturedHotkey);
-    if (!result?.ok) {
-      hotkeySave.disabled = false;
-      setHotkeyError(result?.error || "Não foi possível trocar o atalho.");
-      return;
-    }
-    setHotkey({ hotkey: result.hotkey, hotkey_error: "" });
-    toast(`Atalho global: ${result.hotkey}`, { iconName: "key" });
-  });
 
   autostartSwitch.addEventListener("click", async () => {
     if (autostartSwitch.disabled) return;

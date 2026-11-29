@@ -4,17 +4,24 @@ import re
 from pathlib import Path
 
 from robin import config
+from robin.capture_bar import CAPTURE_COLORS, COLOR_TOKENS
 
 TOKENS = re.sub(r"/\*.*?\*/", "", (Path(__file__).resolve().parent.parent / "ui" / "css" / "tokens.css").read_text(encoding="utf-8"), flags=re.S)
 
 
-def _colors(palette: str, theme: str) -> dict:
-    """--bg e --text do bloco de cores de uma paleta e tema no tokens.css."""
+def _colors(palette: str, theme: str, names: tuple[str, ...] = ("bg", "text")) -> dict:
+    """Cores de uma paleta e tema no tokens.css, resolvendo aliases locais."""
     light = f'"{palette}"][data-theme="light"]'
     for selector, block in re.findall(r"([^{}]+)\{([^{}]*)\}", TOKENS):
         if f'[data-palette="{palette}"]' in selector and (light in selector) == (theme == "light"):
-            token = lambda name: re.search(rf"{name}:\s*(#[0-9a-fA-F]{{6}})", block).group(1).lower()  # noqa: E731
-            return {"bg": token("--bg"), "text": token("--text")}
+            tokens = dict(re.findall(r"--([\w-]+):\s*([^;]+);", block))
+            colors = {}
+            for name in names:
+                value = tokens[name].strip()
+                if value.startswith("var(--"):
+                    value = tokens[value[6:-1]].strip()
+                colors[name] = value.lower()
+            return colors
     raise AssertionError(f"tokens.css sem as cores de {palette}/{theme}")
 
 
@@ -40,6 +47,14 @@ def test_cores_da_janela_iguais_aos_tokens():
     for palette in config.PALETTES:
         for theme in ("dark", "light"):
             assert config.WINDOW_COLORS[palette][theme] == _colors(palette, theme), f"{palette}/{theme}"
+
+
+def test_cores_da_captura_iguais_aos_tokens():
+    assert set(CAPTURE_COLORS) == set(config.PALETTES)
+    for palette, themes in CAPTURE_COLORS.items():
+        assert set(themes) == {"dark", "light"}
+        for theme, colors in themes.items():
+            assert dict(zip(COLOR_TOKENS, colors, strict=True)) == _colors(palette, theme, COLOR_TOKENS)
 
 
 def test_paleta_padrao_e_invalida(files):

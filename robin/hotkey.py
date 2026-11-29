@@ -3,6 +3,7 @@
 from typing import NamedTuple
 
 DEFAULT_HOTKEY = "Ctrl+Alt+R"
+DEFAULT_CAPTURE_HOTKEY = "Ctrl+Alt+N"
 
 MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN = 0x1, 0x2, 0x4, 0x8
 MOD_NOREPEAT = 0x4000  # segurar as teclas não repete o WM_HOTKEY

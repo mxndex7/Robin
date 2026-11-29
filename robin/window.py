@@ -143,6 +143,10 @@ class WindowFrame:
     def mode(self) -> str:
         return self._mode
 
+    @property
+    def appearance(self) -> tuple[str, str]:
+        return self._palette, self._theme
+
     # ---------- instalação ----------
 
     def install(self) -> None:

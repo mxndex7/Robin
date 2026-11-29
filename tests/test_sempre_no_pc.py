@@ -51,7 +51,8 @@ def test_mutex_um_por_pasta_de_dados(tmp_path):
 def test_pedido_de_outra_execucao_e_atalho(tmp_path):
     key = instance_key(tmp_path)
     quit_requested = threading.Event()
-    window = MessageWindow(key, on_hotkey=lambda: None, on_show=lambda: None, on_quit=quit_requested.set)
+    window = MessageWindow(key, on_hotkey=lambda: None, on_show=lambda: None, on_quit=quit_requested.set,
+                           on_capture=lambda: None)
     window.start()
     try:
         assert notify_running(key, WM_ROBIN_QUIT) is True
@@ -61,10 +62,14 @@ def test_pedido_de_outra_execucao_e_atalho(tmp_path):
         rare = parse_hotkey("Ctrl+Alt+Shift+F24")
         assert window.register(rare) is None
         assert window.register(rare) is None  # o mesmo de novo não conta como "em uso"
+        capture = parse_hotkey("Ctrl+Alt+Shift+F23")
+        assert window.register(capture, capture=True) is None
+        assert "outro atalho do Robin" in window.register(rare, capture=True)
         other = MessageWindow(instance_key(tmp_path / "x"), lambda: None, lambda: None, lambda: None)
         other.start()
         try:
             assert "em uso" in other.register(rare)
+            assert "em uso" in other.register(capture)
         finally:
             other.stop()
     finally:
@@ -153,7 +158,7 @@ class FakeMessages:
         self.busy = set(busy)
         self.registered = []
 
-    def register(self, hotkey):
+    def register(self, hotkey, *, capture=False):
         if hotkey.text in self.busy:
             return f"{hotkey.text} já está em uso por outro programa."
         self.registered.append(hotkey.text)
@@ -172,9 +177,9 @@ class FakeWindow:
 def desktop(events):
     from robin.desktop import Desktop
 
-    def make(in_front=False, busy=()):
+    def make(in_front=False, busy=(), save_capture=None):
         frame, tray, messages, window = FakeFrame(in_front), FakeTray(), FakeMessages(busy), FakeWindow()
-        item = Desktop(window, frame, events, "Robin-teste", messages=messages, tray=tray)
+        item = Desktop(window, frame, events, "Robin-teste", messages=messages, tray=tray, save_capture=save_capture)
         return SimpleNamespace(desktop=item, frame=frame, tray=tray, messages=messages, window=window)
 
     return make
@@ -255,6 +260,21 @@ def test_robin_hotkey_do_env(files, desktop):
     invalid.desktop._load_hotkey()
     assert invalid.messages.registered == ["Ctrl+Alt+R"]  # inválido: volta ao padrão e avisa
     assert "ROBIN_HOTKEY=Shift+J" in invalid.desktop.settings()["hotkey_error"]
+
+
+def test_atalho_da_captura_e_independente_e_nao_abre_janela_principal(files, desktop, monkeypatch):
+    item = desktop(busy={"Ctrl+Alt+N"}, save_capture=lambda text: {"ok": True})
+    shown = []
+    monkeypatch.setattr(item.desktop._capture_bar, "show", lambda: shown.append(True))
+    item.desktop._load_hotkey()
+    item.desktop._load_hotkey(capture=True)
+    assert "em uso" in item.desktop.settings()["capture_hotkey_error"]
+    assert item.desktop.set_hotkey("Ctrl+Shift+N", capture=True)["ok"]
+    assert item.desktop.settings()["capture_hotkey"] == "Ctrl+Shift+N"
+    assert "ROBIN_CAPTURE_HOTKEY=Ctrl+Shift+N" in files.env.read_text(encoding="utf-8")
+    assert item.desktop.settings()["hotkey"] == "Ctrl+Alt+R"
+    assert item.desktop.quick_capture()["ok"]
+    assert shown == [True] and item.frame.calls == []
 
 
 def test_codigo_fonte_nunca_se_registra_no_windows(desktop):

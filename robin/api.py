@@ -53,13 +53,14 @@ from .project_folder import ProjectFolder
 from .resume_points import MAX_TRACKED_FILES, RESUME_FILE, ResumeConflict, ResumePoints, draft_excerpt, public_point
 from .brain import BrainError, LocalStore, StaleError
 from .build import current_build
+from .captures import CAPTURES_FILE, CaptureStore
 from .chatgpt import ChatGPTService, DEFAULT_CHATGPT_MODEL
 from .chatgpt_auth import ChatGPTAccount, ChatGPTAuthError, SESSION_FILE
 from .conversations import (ConversationContext, ConversationRecorder, ConversationStore,
                             conversation_identity, history_for_session)
 from .conversations_cloud import ConversationCloud
 from .gemini import GeminiError, GeminiService, validate_api_key
-from .hotkey import DEFAULT_HOTKEY
+from .hotkey import DEFAULT_CAPTURE_HOTKEY, DEFAULT_HOTKEY
 from .memory import git_available, memory_is_blank, read_memory, sync_git, write_memory
 from .mock import MockGeminiService
 from .supabase import CloudError, SupabaseClient, SupabaseStore, normalize_url
@@ -107,6 +108,7 @@ class RobinAPI:
         self._chat_lock = threading.RLock()
         self._resume_lock = threading.Lock()
         self._resume_points = ResumePoints(DATA_DIR / RESUME_FILE)
+        self._captures = CaptureStore(DATA_DIR / CAPTURES_FILE)
         self._attachment_turn: Optional[str] = None
         self._attachment_scope = secrets.token_hex(16)
         self._folder: Optional[tuple[str, str, ProjectFolder]] = None
@@ -497,6 +499,7 @@ class RobinAPI:
             "project_folder": {"id": folder[0], "name": folder[2].name} if folder else None,
             "folder_picker": self._window is not None and os.name == "nt",
             "resume_points": True,
+            "capture_available": self._desktop is not None,
             "has_key": self._chat_connection_error() is None,
             "can_regenerate": self._can_regenerate(),
             "mock": self._mock,
@@ -752,6 +755,43 @@ class RobinAPI:
         finally:
             self._resume_lock.release()
 
+    # ---------- captura rápida ----------
+
+    def quick_capture(self) -> dict:
+        if not self._desktop:
+            return _error("no_capture", "A barra de captura rápida está disponível no app do Windows.")
+        return self._desktop.quick_capture()
+
+    def save_capture(self, text: str) -> dict:
+        try:
+            item = self._captures.add(text)
+        except ValueError as error:
+            return _error("invalid_capture", str(error))
+        except OSError:
+            return _error("io", "Não foi possível salvar a captura neste PC.")
+        self._emit("onCapturesChanged", {})
+        return {"ok": True, "item": item}
+
+    def list_captures(self, resolved: bool = False) -> dict:
+        if type(resolved) is not bool:
+            return _error("invalid_capture", "Filtro de capturas inválido.")
+        try:
+            return {"ok": True, "items": self._captures.list(resolved)}
+        except OSError:
+            return _error("io", "Não foi possível abrir as capturas neste PC.")
+
+    def set_capture_resolved(self, item_id: str, resolved: bool) -> dict:
+        if not isinstance(item_id, str) or type(resolved) is not bool:
+            return _error("invalid_capture", "Captura inválida.")
+        try:
+            self._captures.set_resolved(item_id, resolved)
+        except LookupError:
+            return _error("not_found", "Essa captura não está disponível.")
+        except OSError:
+            return _error("io", "Não foi possível atualizar a captura neste PC.")
+        self._emit("onCapturesChanged", {})
+        return {"ok": True}
+
     # ---------- conversas guardadas ----------
 
     def _conversations_changed(self) -> None:
@@ -981,7 +1021,8 @@ class RobinAPI:
     def _desktop_settings(self) -> dict:
         if self._desktop:
             return self._desktop.settings()
-        return {"hotkey": DEFAULT_HOTKEY, "hotkey_error": "", "autostart": False, "autostart_available": False}
+        return {"hotkey": DEFAULT_HOTKEY, "hotkey_error": "", "capture_hotkey": DEFAULT_CAPTURE_HOTKEY,
+                "capture_hotkey_error": "", "capture_available": False, "autostart": False, "autostart_available": False}
 
     def set_settings(self, settings: dict) -> dict:
         settings = settings or {}
@@ -1030,6 +1071,11 @@ class RobinAPI:
         if not self._desktop:
             return _error("no_desktop", "O atalho global não está disponível.")
         return self._desktop.set_hotkey(text or "")
+
+    def set_capture_hotkey(self, text: str) -> dict:
+        if not self._desktop:
+            return _error("no_desktop", "A barra de captura rápida não está disponível.")
+        return self._desktop.set_hotkey(text or "", capture=True)
 
     # ---------- janela ----------
 

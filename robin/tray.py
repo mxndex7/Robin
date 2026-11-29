@@ -20,6 +20,7 @@ class Tray:
         on_quit: Callable[[], None],
         autostart_state: Callable[[], Optional[bool]],
         on_autostart: Callable[[bool], Any],
+        on_capture: Optional[Callable[[], Any]] = None,
     ):
         self._icon_path = icon_path
         self._on_click = on_click
@@ -27,6 +28,7 @@ class Tray:
         self._on_quit = on_quit
         self._autostart_state = autostart_state  # None: indisponível (código-fonte)
         self._on_autostart = on_autostart
+        self._on_capture = on_capture
         self._icon: Any = None
         self._autostart_item: Any = None
         self._last_click = 0.0
@@ -44,7 +46,12 @@ class Tray:
         quit_item.Click += lambda *_: self._on_quit()
 
         menu = ContextMenuStrip()
-        for item in (open_item, self._autostart_item, ToolStripSeparator(), quit_item):
+        menu.Items.Add(open_item)
+        if self._on_capture is not None:
+            capture_item = ToolStripMenuItem("Anotar rápido")
+            capture_item.Click += lambda *_: self._on_capture()
+            menu.Items.Add(capture_item)
+        for item in (self._autostart_item, ToolStripSeparator(), quit_item):
             menu.Items.Add(item)
         menu.Opening += lambda *_: self._refresh_autostart()
 

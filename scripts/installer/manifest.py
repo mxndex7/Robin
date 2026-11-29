@@ -41,7 +41,7 @@ def write_manifest(bundle: Path, output: Path, upgrade_code: UUID, product: str)
             raise ValueError(f"Arquivo extra na distribuição: {relative.name}")
         if any(part.casefold().startswith(".env") or part.casefold() in {
             "memory.md", "brain.json", "chatgpt-session.bin", "conversas", "retomadas.json", "sync.json",
-            "sync-conversas.json",
+            "sync-conversas.json", "capturas.json",
         } for part in relative.parts):
             raise ValueError("O pacote contém um arquivo reservado para dados locais.")
         identity = uuid5(upgrade_code, relative.as_posix().casefold())

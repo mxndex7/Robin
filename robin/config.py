@@ -65,6 +65,7 @@ ENV_API_KEY = "GEMINI_API_KEY"
 ENV_MODEL = "GEMINI_MODEL"
 ENV_GIT_SYNC = "ROBIN_GIT_SYNC"
 ENV_HOTKEY = "ROBIN_HOTKEY"  # atalho global (padrão Ctrl+Alt+R)
+ENV_CAPTURE_HOTKEY = "ROBIN_CAPTURE_HOTKEY"
 ENV_AUTOSTART = "ROBIN_AUTOSTART"  # 1/0: escolha de iniciar com o Windows (vazio: exe ainda não abriu)
 ENV_TRAY_HINT = "ROBIN_TRAY_HINT"  # 1: o aviso "continua na bandeja" já apareceu
 ENV_SUPABASE_URL = "ROBIN_SUPABASE_URL"  # https://<projeto>.supabase.co
