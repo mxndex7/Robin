@@ -95,8 +95,24 @@ async function init() {
 
   initTitlebar(state);
   $("#model-label").textContent = state.model;
-  $("#key-notice").hidden = state.has_key;
   $("#mock-badge").hidden = !state.mock;
+
+  const emptyTitle = $("#empty-title");
+  const emptySubtitle = $("#empty-subtitle");
+  const chatTitle = emptyTitle.textContent;
+  const chatSubtitle = emptySubtitle.textContent;
+  let exploring = false;
+
+  function renderFirstUse({ has_key: connected }) {
+    const welcome = !connected && !exploring;
+    emptyTitle.textContent = welcome ? "Boas-vindas ao Robin" : chatTitle;
+    emptySubtitle.textContent = connected ? chatSubtitle : welcome
+      ? "Escolha um provedor para começar a conversar." : "Conecte um provedor quando quiser conversar.";
+    $("#first-use").hidden = !welcome;
+    $("#first-use-resume").hidden = connected || !exploring;
+    $("#first-use-chatgpt").hidden = !settingsState.chatgpt_enabled;
+    $("#suggestions").hidden = !connected;
+  }
 
   const memoryList = createMemoryList();
   const sidebar = createSidebar({ onPanelChange: (name) => memoryList.setVisible(name === "memory") });
@@ -128,7 +144,7 @@ async function init() {
     composer.setAttachmentContext(next.attachments?.context);
     composer.setFolder(next.project_folder, next.folder_picker);
     if (next.can_regenerate !== undefined) chat?.setCanRegenerate(next.can_regenerate);
-    $("#key-notice").hidden = next.has_key;
+    renderFirstUse(next);
   }
   applyProvider(state);
   chat = createChat({ composer, onModelChanged: (model) => modelPicker.setCurrent(model), onProviderChanged: applyProvider });
@@ -149,6 +165,7 @@ async function init() {
     onProviderChanged: applyProvider,
     onSyncChanged: (enabled) => sidebar.setSyncEnabled(enabled),
     onCloudChanged: (status) => applyCloud(status),
+    onSetupComplete: () => { if (!hasOpenLayer()) composer.focus(); },
   });
 
   // Memória na nuvem: estado na lateral e nas Configurações, toast só quando o estado muda.
@@ -208,7 +225,19 @@ async function init() {
   for (const suggestion of document.querySelectorAll(".suggestion")) {
     suggestion.addEventListener("click", () => composer.setText(suggestion.dataset.prompt));
   }
-  $("#key-notice-button").addEventListener("click", () => settings.open());
+  $("#first-use-chatgpt").addEventListener("click", () => settings.open("chatgpt"));
+  $("#first-use-gemini").addEventListener("click", () => settings.open("gemini"));
+  $("#first-use-skip").addEventListener("click", () => {
+    exploring = true;
+    renderFirstUse(currentState);
+    $("#first-use-resume").focus();
+    if (currentState.capture_available) captures.open();
+  });
+  $("#first-use-resume").addEventListener("click", () => {
+    exploring = false;
+    renderFirstUse(currentState);
+    $("#first-use button:not([hidden])").focus();
+  });
   $("#open-settings").addEventListener("click", () => settings.open());
   $("#palette-hint").addEventListener("click", () => palette.open());
   window.addEventListener("robin:configure", () => settings.open());
@@ -251,7 +280,10 @@ async function init() {
   await sidebar.load();
   playIntro();
   setStatus("ready", "Pronto");
-  if (!hasOpenLayer()) composer.focus();
+  if (!hasOpenLayer()) {
+    if (currentState.has_key) composer.focus();
+    else $("#first-use button:not([hidden])").focus();
+  }
 }
 
 blockFileDrop();

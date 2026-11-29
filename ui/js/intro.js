@@ -53,7 +53,7 @@ function emptyStateParts() {
   return [
     empty.querySelector(".empty__title"),
     empty.querySelector(".empty__subtitle"),
-    ...[...empty.querySelectorAll(".key-notice:not([hidden]), .suggestion")],
+    ...empty.querySelectorAll(".first-use:not([hidden]), .suggestions:not([hidden]) .suggestion"),
   ];
 }
 

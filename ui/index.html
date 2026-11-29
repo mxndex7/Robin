@@ -247,17 +247,17 @@
                 <polygon class="mark__stem" points="98,94 134,93 91,177 54,182" />
                 <path class="mark__body" d="M76 72L69 84C98 80 134 80 148 86C156 90 156 102 144 107C140 109 137 110 134 110L119 140L181 208L155 118C182 114 197 101 195 85C193 69 175 62 148 63C122 64 97 68 76 72Z" />
               </svg>
-              <h1 class="empty__title">O que vamos resolver hoje?</h1>
-              <p class="empty__subtitle">Arquitetura, depuração e Git, direto ao ponto.</p>
+              <h1 class="empty__title" id="empty-title">O que vamos resolver hoje?</h1>
+              <p class="empty__subtitle" id="empty-subtitle">Arquitetura, depuração e Git, direto ao ponto.</p>
 
-              <div class="key-notice" id="key-notice" hidden>
-                <span class="key-notice__icon"><svg class="icon"><use href="#i-key" /></svg></span>
-                <div class="key-notice__text">
-                  <p class="key-notice__title">Conecte um provedor de IA</p>
-                  <p class="key-notice__desc">Entre com o ChatGPT ou configure a chave da API do Gemini.</p>
+              <div class="first-use" id="first-use" hidden>
+                <div class="first-use__providers">
+                  <button class="btn btn--primary" id="first-use-chatgpt" type="button">Conectar ChatGPT</button>
+                  <button class="btn btn--secondary" id="first-use-gemini" type="button">Configurar Gemini</button>
                 </div>
-                <button class="btn btn--secondary btn--sm" id="key-notice-button">Configurar</button>
+                <button class="btn btn--ghost btn--sm" id="first-use-skip" type="button">Explorar sem conectar</button>
               </div>
+              <button class="btn btn--secondary first-use" id="first-use-resume" type="button" hidden>Conectar um provedor</button>
 
               <div class="suggestions" id="suggestions">
                 <button class="suggestion" data-prompt="Revise este diff e aponte riscos, regressões e o que falta testar:&#10;&#10;">
@@ -342,7 +342,7 @@
           <label class="field-label" id="chatgpt-profile-label" for="chatgpt-profile" hidden>Conta salva</label>
           <select class="input" id="chatgpt-profile" hidden></select>
           <p class="field-note">Usa a cota da sua conta elegível. As conversas ficam neste PC.</p>
-          <label class="field-label" for="chat-provider">Provedor para novas conversas</label>
+          <label class="field-label" id="chat-provider-label" for="chat-provider">Provedor para novas conversas</label>
           <select class="input" id="chat-provider" disabled>
             <option value="gemini">Gemini</option>
             <option value="chatgpt">ChatGPT</option>
@@ -350,6 +350,7 @@
         </section>
 
         <form class="modal__section" id="key-form" autocomplete="off">
+          <p class="field-note" id="gemini-setup-help">Crie uma chave no <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> e cole abaixo.</p>
           <label class="field-label" for="key-input">API Key do Gemini</label>
           <div class="key-field">
             <input class="input" id="key-input" type="password" placeholder="Cole a chave aqui" spellcheck="false" />

@@ -633,7 +633,7 @@ export function createMockApi(emit) {
       await new Promise((resolve) => setTimeout(resolve, 500));
       if (key.length < 8) return { ok: false, code: "invalid_key", error: "API Key inválida. Confira a chave nas configurações." };
       hasKey = true;
-      return { ok: true, key_hint: `••••${key.slice(-4)}` };
+      return { ok: true, key_hint: `••••${key.slice(-4)}`, state: await this.get_state() };
     },
     async window_minimize() {},
     async window_maximize() {

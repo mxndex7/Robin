@@ -13,9 +13,10 @@ import { toast } from "./toast.js";
 
 const DISCONNECT_CONFIRM_MS = 3000;
 
-export function createSettings({ onProviderChanged, onSyncChanged, onCloudChanged }) {
+export function createSettings({ onProviderChanged, onSyncChanged, onCloudChanged, onSetupComplete }) {
   const overlay = document.getElementById("settings-overlay");
   const modal = document.getElementById("settings-modal");
+  const title = document.getElementById("settings-title");
   const backdrop = overlay.querySelector(".overlay__backdrop");
   const chatgptSection = document.getElementById("chatgpt-settings");
   const chatgptHint = document.getElementById("chatgpt-status");
@@ -90,7 +91,8 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
   function acceptConnection(result) {
     renderProviders({ ...chatProviders, chatgpt: result }, result.state);
     clearTimeout(chatgptTimer);
-    if (result.pending) chatgptTimer = setTimeout(pollChatGPT, 750);
+    if (result.pending || (result.connected && !result.state)) chatgptTimer = setTimeout(pollChatGPT, 750);
+    if (result.connected) finishSetup("chatgpt", result.state);
   }
 
   async function pollChatGPT() {
@@ -234,8 +236,17 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
     footer.textContent = `${state.app} ${state.version}${build}${state.mock ? " • modo simulação (ROBIN_MOCK=1)" : ""}`;
   }
 
-  async function open() {
+  function finishSetup(provider, state) {
+    if (close && modal.dataset.setup === provider && state?.has_key) {
+      close();
+      onSetupComplete?.();
+    }
+  }
+
+  async function open(provider = "") {
     if (close) return;
+    modal.dataset.setup = provider;
+    title.textContent = { chatgpt: "Conectar ChatGPT", gemini: "Configurar Gemini" }[provider] || "Configurações";
     setError("");
     setCloudError("");
     setVisible(false);
@@ -250,13 +261,22 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
         close = null;
         fadeBackdrop(backdrop, false);
         animateOut(modal).then(() => {
-          if (!close) overlay.hidden = true;
+          if (!close) {
+            overlay.hidden = true;
+            delete modal.dataset.setup;
+          }
         });
       },
     });
-    keyInput.focus();
-    await refresh();
-    if (close && !chatProviders.key_hint && !chatgptSection.hidden && !chatgptConnect.hidden) chatgptConnect.focus();
+    const opened = close;
+    modal.scrollTop = 0;
+    (provider === "chatgpt" ? modal.querySelector("header button") : keyInput).focus();
+    await refresh().catch(() => toast("Não foi possível carregar as configurações.", { tone: "error" }));
+    if (close !== opened) return;
+    if (provider !== "gemini" && !chatgptSection.hidden && !chatgptConnect.hidden &&
+        (provider === "chatgpt" || !chatProviders.key_hint)) {
+      (chatgptProfile.hidden ? chatgptConnect : chatgptProfile).focus();
+    }
   }
 
   form.addEventListener("submit", async (event) => {
@@ -267,7 +287,7 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
     keySave.disabled = true;
     keySave.textContent = "Validando…";
     setError("");
-    const result = await call("set_api_key", key);
+    const result = await call("set_api_key", key).catch(() => null);
     busy = false;
     keySave.textContent = "Salvar chave";
     if (!result?.ok) {
@@ -278,7 +298,8 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
     }
     keyInput.value = "";
     setKeyHint(result.key_hint);
-    renderProviders({ ...chatProviders, key_hint: result.key_hint }, result.state || { has_key: true });
+    renderProviders({ ...chatProviders, key_hint: result.key_hint }, result.state);
+    finishSetup("gemini", result.state);
     toast("API Key salva", { iconName: "key" });
   });
 
