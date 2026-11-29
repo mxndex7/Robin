@@ -101,6 +101,18 @@ def test_chave_run(run_key):
     assert startup.registered(run_key) is None
 
 
+def test_desinstalador_remove_so_o_proprio_atalho_de_inicializacao(run_key):
+    portable = Path(r"C:\Dev\Robin\Robin.exe")
+    installed = Path(r"C:\Apps\Robin\Robin.exe")
+    startup.set_enabled(portable, True, run_key)
+    startup.remove_for_exe(installed, run_key)
+    assert startup.is_enabled(portable, run_key)
+    startup.set_enabled(installed, True, run_key)
+    startup.remove_for_exe(installed, run_key)
+    startup.remove_for_exe(installed, run_key)
+    assert startup.registered(run_key) is None
+
+
 # ---------- Desktop: decisões de janela, bandeja e atalho (sem janela de verdade) ----------
 
 class FakeFrame:

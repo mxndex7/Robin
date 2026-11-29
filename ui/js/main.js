@@ -60,7 +60,7 @@ function wireConversations(chat, composer) {
         composer.focus();
         return;
       }
-      if (await chat.openConversation(id)) composer.focus();
+      if (await chat.openConversation(id) && !hasOpenLayer()) composer.focus();
     },
     onDelete: async (id) => {
       const result = await call("delete_conversation", id).catch((error) => ({ ok: false, error: String(error?.message || error) }));
@@ -84,7 +84,7 @@ function wireConversations(chat, composer) {
   /** Nova conversa (Ctrl+L, cabeçalho, lateral): a atual continua guardada, sem confirmação. */
   return async function startNew() {
     if (chat.hasMessages || current || composer.hasFolder) await chat.newConversation();
-    composer.focus();
+    if (!hasOpenLayer()) composer.focus();
   };
 }
 
@@ -133,6 +133,7 @@ async function init() {
   chat = createChat({ composer, onModelChanged: (model) => modelPicker.setCurrent(model), onProviderChanged: applyProvider });
   const resume = createResumePoints({
     context: () => currentState.attachments?.context,
+    folder: () => currentState.project_folder,
     canDraft: () => currentState.has_key && chat.hasMessages && !chat.generating,
     onUse: (text) => composer.setText(text, { append: true }),
   });
@@ -243,7 +244,7 @@ async function init() {
   await sidebar.load();
   playIntro();
   setStatus("ready", "Pronto");
-  composer.focus();
+  if (!hasOpenLayer()) composer.focus();
 }
 
 blockFileDrop();

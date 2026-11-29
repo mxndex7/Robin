@@ -12,7 +12,14 @@ export function resumeActionFor(text) {
   return "";
 }
 
-export function createResumePoints({ context, canDraft, onUse }) {
+const fileStatuses = {
+  unchanged: "Igual",
+  changed: "Mudou",
+  missing: "Não encontrado",
+  unavailable: "Indisponível para leitura",
+};
+
+export function createResumePoints({ context, folder, canDraft, onUse }) {
   const get = (name) => document.getElementById(`resume-${name}`);
   const overlay = get("overlay");
   const modal = get("modal");
@@ -28,6 +35,11 @@ export function createResumePoints({ context, canDraft, onUse }) {
   const error = get("error");
   const status = get("status");
   const newPoint = get("new");
+  const track = get("track");
+  const compare = get("compare");
+  const untrack = get("untrack");
+  const tracked = get("files");
+  const folderHint = get("folder-hint");
   let close = null;
   let epoch = 0;
   let busy = false;
@@ -45,6 +57,15 @@ export function createResumePoints({ context, canDraft, onUse }) {
     draft.disabled = busy || !canDraft();
     use.disabled = busy || !selected || selected.project !== project.value || selected.summary !== summary.value;
     remove.disabled = busy;
+    const activeFolder = folder();
+    track.disabled = busy || !activeFolder;
+    track.textContent = selected?.tracked_files?.length ? "Escolher arquivos" : "Acompanhar arquivos";
+    compare.disabled = busy || !activeFolder || !selected?.tracked_files?.length;
+    untrack.hidden = !selected?.tracked_files?.length;
+    untrack.disabled = busy;
+    folderHint.textContent = activeFolder
+      ? `Pasta selecionada no chat: ${activeFolder.name}`
+      : "Escolha a pasta do projeto pelo ícone ao lado do clipe no chat.";
     get("existing").hidden = !selected;
     for (const button of list.children) button.disabled = busy;
   }
@@ -62,13 +83,35 @@ export function createResumePoints({ context, canDraft, onUse }) {
     empty.hidden = busy || items.length > 0;
   }
 
+  function renderFiles(files = (selected?.tracked_files ?? []).map((path) => ({ path }))) {
+    tracked.hidden = !files.length;
+    tracked.replaceChildren(...files.map(({ path, status: fileStatus }) => {
+      const row = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "mono";
+      name.textContent = path;
+      row.append(name);
+      if (fileStatus) row.append(` · ${fileStatuses[fileStatus]}`);
+      return row;
+    }));
+  }
+
   function select(item) {
     selected = item;
     project.value = item?.project ?? "";
     summary.value = item?.summary ?? "";
     showError();
     renderList();
+    renderFiles();
     update();
+  }
+
+  function updateReference(item, message) {
+    selected = item;
+    items = [selected, ...items.filter((entry) => entry.id !== selected.id)];
+    renderList();
+    renderFiles();
+    status.textContent = message;
   }
 
   async function run(message, action, apply) {
@@ -148,6 +191,41 @@ export function createResumePoints({ context, canDraft, onUse }) {
     close?.();
     onUse(`Vamos retomar o projeto “${name}”. Use este ponto de retomada como contexto:\n\n${content}`);
   });
+
+  track.addEventListener("click", () => {
+    const activeFolder = folder();
+    if (!selected || !activeFolder) return;
+    const args = [selected.id, selected.revision, context(), activeFolder.id];
+    run("Escolhendo arquivos…", () => call("choose_resume_files", ...args), (result) => {
+      if (result.cancelled) return;
+      updateReference(result.item, "Referência salva neste PC.");
+    });
+  });
+
+  compare.addEventListener("click", () => {
+    const activeFolder = folder();
+    if (!selected || !activeFolder) return;
+    const requestedContext = context();
+    const args = [selected.id, selected.revision, requestedContext, activeFolder.id];
+    renderFiles();
+    run("Conferindo arquivos neste PC…", () => call("compare_resume_files", ...args), (result) => {
+      if (context() !== requestedContext || folder()?.id !== activeFolder.id) {
+        showError("A pasta ou a conversa mudou. Confira novamente.");
+        return;
+      }
+      renderFiles(result.files);
+      status.textContent = "Conferência concluída.";
+    });
+  });
+
+  confirmOnSecondClick(untrack, () => {
+    if (!selected) return;
+    const { id, revision } = selected;
+    run("Desvinculando arquivos…", () => call("clear_resume_files", id, revision), (result) => {
+      updateReference(result.item, "Arquivos desvinculados.");
+      (folder() ? track : summary).focus();
+    });
+  }, { restore: () => document.createTextNode("Desvincular"), label: "Desvincular arquivos?" });
 
   confirmOnSecondClick(remove, () => {
     const previous = selected;

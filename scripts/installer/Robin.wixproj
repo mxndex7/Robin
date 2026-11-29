@@ -1,0 +1,18 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <PropertyGroup>
+    <OutputName>Robin-x64</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Cultures>pt-BR</Cultures>
+    <!-- ICE91 considers machine-wide installation, which this per-user MSI does not offer. -->
+    <SuppressIces>ICE91</SuppressIces>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RobinProductName Condition="'$(RobinProductName)' == ''">Robin</RobinProductName>
+    <RobinUpgradeCode Condition="'$(RobinUpgradeCode)' == ''">44E0A756-67E9-43E1-8B0E-4DBEBC5DA018</RobinUpgradeCode>
+    <DefineConstants>$(DefineConstants);RobinVersion=$(RobinVersion);RobinProductName=$(RobinProductName);RobinUpgradeCode=$(RobinUpgradeCode);RobinIcon=$(MSBuildThisFileDirectory)..\..\ui\assets\brand\robin.ico</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Package.wxs" />
+    <Compile Include="$(PayloadManifest)" />
+    <PackageReference Include="WixToolset.UI.wixext" Version="6.0.2" />
+  </ItemGroup>
+</Project>

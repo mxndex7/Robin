@@ -46,7 +46,11 @@ CONVERSATION_SYNC_FILE = DATA_DIR / "sync-conversas.json"
 # Onde ficavam os dados antes da pasta única: ao lado do Robin2.exe (dist\Robin2) e na raiz do
 # projeto. O exe novo fica em dist\Robin, dois níveis abaixo da raiz.
 _PROJECT_DIR = APP_DIR.parent.parent if FROZEN else APP_DIR
-LEGACY_DIRS = (_PROJECT_DIR / "dist" / "Robin2", _PROJECT_DIR)
+LEGACY_DIRS = (
+    (_PROJECT_DIR / "dist" / "Robin2", _PROJECT_DIR)
+    if not FROZEN or (APP_DIR.parent.name.lower() == "dist" and APP_DIR.name.lower() in {"robin", "robin2"})
+    else ()
+)
 
 # Perfil do WebView2 e log (avisos e erros, inclusive os originais do Gemini: o exe não tem console).
 WEBVIEW_DATA_DIR = Path(os.getenv("LOCALAPPDATA") or Path.home()) / "Robin"

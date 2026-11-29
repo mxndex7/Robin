@@ -1,0 +1,86 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <?define WebViewKey = "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" ?>
+  <Package Name="$(var.RobinProductName)" Manufacturer="mxndex7" Language="1046" Codepage="1252"
+           Version="$(var.RobinVersion)" UpgradeCode="$(var.RobinUpgradeCode)" Scope="perUser" Compressed="yes">
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="Uma versão mais nova do Robin já está instalada." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="RobinIcon" SourceFile="$(var.RobinIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="RobinIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/mxndex7/Robin" />
+
+    <Property Id="WEBVIEW2_MACHINE">
+      <RegistrySearch Id="WebViewMachine" Root="HKLM" Key="$(var.WebViewKey)" Name="pv" Type="raw" Bitness="always32" />
+    </Property>
+    <Property Id="WEBVIEW2_USER">
+      <RegistrySearch Id="WebViewUser" Root="HKCU" Key="$(var.WebViewKey)" Name="pv" Type="raw" />
+    </Property>
+    <Property Id="ROBINSTARTUPENTRY">
+      <RegistrySearch Id="ExistingRobinStartup" Root="HKCU"
+                      Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="Robin" Type="raw" />
+    </Property>
+    <Property Id="ROBININSTALLDIR" Secure="yes">
+      <RegistrySearch Id="PreviousInstallDirectory" Root="HKCU" Key="Software\mxndex7\$(var.RobinProductName)\Installer"
+                      Name="InstallPath" Type="raw" />
+    </Property>
+    <Launch Condition='Installed OR (WEBVIEW2_MACHINE AND WEBVIEW2_MACHINE &lt;&gt; "0.0.0.0") OR (WEBVIEW2_USER AND WEBVIEW2_USER &lt;&gt; "0.0.0.0")'
+            Message="O Robin precisa do Microsoft Edge WebView2 Runtime. Baixe-o em https://developer.microsoft.com/microsoft-edge/webview2/ e abra o instalador do Robin novamente." />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserPrograms" Name="Programs">
+        <Directory Id="ROBININSTALLDIR" Name="$(var.RobinProductName)" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="RobinShortcut">
+        <Shortcut Id="MenuShortcut" Name="$(var.RobinProductName)" Target="[ROBININSTALLDIR]Robin.exe"
+                  WorkingDirectory="ROBININSTALLDIR" Icon="RobinIcon">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="mxndex7.Robin" />
+        </Shortcut>
+        <RegistryValue Root="HKCU" Key="Software\mxndex7\$(var.RobinProductName)\Installer" Name="InstallPath"
+                       Type="string" Value="[ROBININSTALLDIR]" KeyPath="yes" />
+        <RemoveFolder Id="EmptyUserPrograms" Directory="UserPrograms" On="uninstall" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="RobinApp" Title="$(var.RobinProductName)" Level="1">
+      <ComponentGroupRef Id="RobinFiles" />
+      <ComponentRef Id="RobinShortcut" />
+    </Feature>
+
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Abrir o Robin" />
+    <CustomAction Id="LaunchRobin" FileRef="RobinExe" ExeCommand="" Return="asyncNoWait" />
+    <CustomAction Id="RemoveRobinStartup" FileRef="RobinExe" ExeCommand="--remove-startup"
+                  Execute="deferred" Return="ignore" Impersonate="yes" />
+    <CustomAction Id="RestoreRobinStartup" FileRef="RobinExe" ExeCommand="--restore-startup"
+                  Execute="rollback" Return="ignore" Impersonate="yes" />
+    <SetProperty Id="ROBINEXPECTEDSTARTUP" Value='&quot;[ROBININSTALLDIR]Robin.exe&quot; --hidden'
+                 After="CostFinalize" Sequence="execute" />
+    <InstallExecuteSequence>
+      <Custom Action="RestoreRobinStartup" Before="RemoveRobinStartup"
+              Condition='REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE AND ROBINSTARTUPENTRY ~= ROBINEXPECTEDSTARTUP' />
+      <Custom Action="RemoveRobinStartup" Before="RemoveFiles" Condition='REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
+    </InstallExecuteSequence>
+    <UI>
+      <ui:WixUI Id="WixUI_Minimal" />
+      <Dialog Id="RobinWelcome" Width="330" Height="155" Title="Instalar o Robin">
+        <Control Id="Title" Type="Text" X="18" Y="16" Width="294" Height="18" Text="{\WixUI_Font_Title}Instalar o Robin" />
+        <Control Id="Info" Type="Text" X="18" Y="46" Width="294" Height="44"
+                 Text="O Robin será instalado para sua conta do Windows. Abra-o pelo menu Iniciar e conecte o ChatGPT ou o Gemini nas Configurações." />
+        <Control Id="Install" Type="PushButton" X="174" Y="117" Width="65" Height="19" Default="yes" Text="Instalar">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="248" Y="117" Width="65" Height="19" Cancel="yes" Text="Cancelar">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+      <InstallUISequence>
+        <Show Dialog="override WelcomeEulaDlg" Before="ProgressDlg" Condition="0" />
+        <Show Dialog="RobinWelcome" Before="WelcomeEulaDlg" Condition="NOT Installed" />
+      </InstallUISequence>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchRobin" Order="1"
+               Condition='WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed' />
+    </UI>
+  </Package>
+</Wix>

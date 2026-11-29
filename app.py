@@ -10,7 +10,7 @@ import time
 import bottle
 import webview
 
-from robin import config, datadir
+from robin import config, datadir, startup
 from robin.api import RobinAPI
 from robin.build import current_build, running_build, same_build, write_instance_file
 from robin.desktop import Desktop
@@ -114,6 +114,14 @@ def _replace_running(key: str, instance: SingleInstance) -> bool:
 
 
 def main() -> None:
+    if "--remove-startup" in sys.argv[1:]:
+        if config.EXE_FILE:
+            startup.remove_for_exe(config.EXE_FILE)
+        return
+    if "--restore-startup" in sys.argv[1:]:
+        if config.EXE_FILE and startup.registered() is None:
+            startup.set_enabled(config.EXE_FILE, True)
+        return
     _setup_logging()
     # Um Robin por pasta de dados: uma segunda execução pede para a aberta aparecer (ou sair, com
     # --quit; ou dar o lugar, com --replace) e termina. Aberta pelo "iniciar com o Windows"

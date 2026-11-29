@@ -8,15 +8,26 @@
 # Os dados (memory.md, .env) ficam em %APPDATA%\Robin, nunca no dist.
 
 import os
+from pathlib import Path
+import subprocess
 
 from PyInstaller.utils.hooks import collect_data_files
 
 ROOT = os.path.dirname(SPECPATH)  # o spec fica em scripts\
 
-datas = [
-    (os.path.join(ROOT, "ui"), "ui"),
-    (os.path.join(ROOT, "memory.example.md"), "."),
-]
+datas = [(os.path.join(ROOT, "memory.example.md"), ".")]
+if os.getenv("ROBIN_BUILD_INSTALLER") == "1":
+    # O MSI de distribuição só inclui recursos da interface conhecidos pelo Git.
+    tracked = subprocess.run(["git", "ls-files", "--cached", "-z", "--", "ui/"], cwd=ROOT, check=True,
+                             stdout=subprocess.PIPE).stdout.decode("utf-8").split("\0")
+    for entry in sorted(set(tracked) - {""}):
+        source = Path(ROOT) / entry
+        if not source.is_file() or any(path.is_symlink() or path.is_junction()
+                                       for path in (source, *source.parents) if path.is_relative_to(ROOT)):
+            raise ValueError(f"Recurso da interface ausente ou redirecionado: {entry}")
+        datas.append((str(source), str(Path(entry).parent)))
+else:
+    datas.append((os.path.join(ROOT, "ui"), "ui"))
 # O hook do pywebview só coleta webview/lib; os scripts injetados na página ficam em webview/js.
 datas += collect_data_files("webview", subdir="js")
 

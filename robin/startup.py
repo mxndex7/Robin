@@ -41,6 +41,17 @@ def set_enabled(exe: Path, enabled: bool, key_path: str = RUN_KEY) -> None:
                 pass
 
 
+def remove_for_exe(exe: Path, key_path: str = RUN_KEY) -> None:
+    """O desinstalador só remove a entrada que aponta para o próprio executável."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE) as key:
+            value, _ = winreg.QueryValueEx(key, VALUE_NAME)
+            if str(value).strip().lower() == command_for(exe).lower():
+                winreg.DeleteValue(key, VALUE_NAME)
+    except FileNotFoundError:
+        pass
+
+
 def apply_default(exe: Path, choice: str, key_path: str = RUN_KEY) -> str:
     """Na abertura do exe. choice é o ROBIN_AUTOSTART do .env ("" na primeira execução, "1" ou "0").
     - primeira execução: liga e devolve "1" (para gravar no .env);

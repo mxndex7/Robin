@@ -506,9 +506,18 @@
             <button class="btn btn--secondary btn--sm" id="resume-draft" type="button">Sugerir com esta conversa</button>
             <button class="btn btn--primary btn--sm" id="resume-save" type="submit">Salvar ponto</button>
           </div>
-          <div class="resume-points__actions" id="resume-existing" hidden>
-            <button class="btn btn--secondary btn--sm" id="resume-use" type="button">Usar no chat</button>
-            <button class="btn btn--secondary btn--sm" id="resume-delete" type="button" aria-label="Excluir ponto">Excluir</button>
+          <div class="resume-points" id="resume-existing" hidden>
+            <div class="resume-points__actions">
+              <button class="btn btn--secondary btn--sm" id="resume-use" type="button">Usar no chat</button>
+              <button class="btn btn--secondary btn--sm" id="resume-delete" type="button" aria-label="Excluir ponto">Excluir</button>
+            </div>
+            <p class="field-hint" id="resume-folder-hint"></p>
+            <div class="resume-points__actions">
+              <button class="btn btn--secondary btn--sm" id="resume-track" type="button">Acompanhar arquivos</button>
+              <button class="btn btn--secondary btn--sm" id="resume-compare" type="button">Conferir mudanças</button>
+              <button class="btn btn--secondary btn--sm" id="resume-untrack" type="button" aria-label="Desvincular arquivos" hidden>Desvincular</button>
+            </div>
+            <ul class="resume-points__files" id="resume-files" aria-label="Arquivos acompanhados" hidden></ul>
           </div>
           <p class="field-hint" id="resume-status" role="status"></p>
           <p class="field-error" id="resume-error" role="alert" hidden></p>

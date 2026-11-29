@@ -2421,6 +2421,15 @@
   border-color: var(--accent);
 }
 
+.resume-points__files {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-4);
+  overflow-wrap: anywhere;
+  color: var(--text-subtle);
+  font-size: var(--text-sm);
+}
+
 .resume-points .resume-points__summary {
   height: auto;
   min-height: 7rem;

@@ -152,6 +152,23 @@ def _run_robin(code: str, data_dir: Path, **env: str) -> dict:
     return json.loads(result.stdout.strip().splitlines()[-1])
 
 
+def test_exe_instalado_nao_consulta_pastas_legadas(tmp_path):
+    code = """
+import json
+import os
+import sys
+sys.frozen = True
+sys.executable = os.environ["ROBIN_TEST_EXE"]
+from robin.config import LEGACY_DIRS
+print(json.dumps({"legacy": [str(path) for path in LEGACY_DIRS]}))
+"""
+    installed = tmp_path / "Programs" / "Robin" / "Robin.exe"
+    assert _run_robin(code, tmp_path / "dados", ROBIN_TEST_EXE=str(installed)) == {"legacy": []}
+    developer = tmp_path / "projeto" / "dist" / "Robin" / "Robin.exe"
+    expected = [str(developer.parent.parent / "Robin2"), str(developer.parent.parent.parent)]
+    assert _run_robin(code, tmp_path / "dados", ROBIN_TEST_EXE=str(developer)) == {"legacy": expected}
+
+
 def test_robin_data_dir_e_a_pasta_usada(tmp_path):
     data_dir = tmp_path / "segunda-copia"
     paths = _run_robin(

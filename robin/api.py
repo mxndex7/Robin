@@ -50,7 +50,7 @@ from .config import (
 from . import cloud_mock, timing
 from .attachments import attachment_limits, message_with_attachments, text_attachments
 from .project_folder import ProjectFolder
-from .resume_points import RESUME_FILE, ResumeConflict, ResumePoints, draft_excerpt
+from .resume_points import MAX_TRACKED_FILES, RESUME_FILE, ResumeConflict, ResumePoints, draft_excerpt, public_point
 from .brain import BrainError, LocalStore, StaleError
 from .build import current_build
 from .chatgpt import ChatGPTService, DEFAULT_CHATGPT_MODEL
@@ -616,13 +616,14 @@ class RobinAPI:
 
     def list_resume_points(self) -> dict:
         try:
-            return {"ok": True, "items": self._resume_points.list()}
+            return {"ok": True, "items": [public_point(item) for item in self._resume_points.list()]}
         except OSError:
             return _error("io", "Não foi possível abrir os pontos de retomada neste PC.")
 
     def save_resume_point(self, project: str, summary: str, point_id: str = "", revision: int = 0) -> dict:
         try:
-            return {"ok": True, "item": self._resume_points.save(project, summary, point_id, revision)}
+            item = self._resume_points.save(project, summary, point_id, revision)
+            return {"ok": True, "item": public_point(item)}
         except ResumeConflict as error:
             return _error("conflict", str(error))
         except ValueError as error:
@@ -640,6 +641,84 @@ class RobinAPI:
             return _error("invalid", str(error))
         except OSError:
             return _error("io", "Não foi possível excluir o ponto de retomada neste PC.")
+
+    def _resume_folder(self, context: str, folder_id: str) -> Optional[ProjectFolder]:
+        chosen = self._selected_folder()
+        if chosen and context == chosen[1] and folder_id == chosen[0]:
+            return chosen[2]
+        return None
+
+    def choose_resume_files(self, point_id: str, revision: int, context: str, folder_id: str) -> dict:
+        from webview import FileDialog
+
+        try:
+            with self._chat_lock:
+                folder = self._resume_folder(context, folder_id)
+                if folder is None or self._window is None:
+                    return _error("folder_context", "Escolha a pasta do projeto pelo ícone de pasta no chat.")
+                previous = self._resume_points.snapshot(point_id, revision)
+                if previous and previous["folder"] != folder.local_id:
+                    return _error("other_folder", "Escolha a pasta original. Para trocar de pasta, desvincule os arquivos deste ponto.")
+            paths = self._window.create_file_dialog(FileDialog.OPEN, directory=folder.dialog_directory,
+                                                    allow_multiple=True)
+            if not paths:
+                return {"ok": True, "cancelled": True}
+            if len(paths) > MAX_TRACKED_FILES:
+                return _error("file_limit", f"Escolha até {MAX_TRACKED_FILES} arquivos por ponto.")
+            with self._chat_lock:
+                if self._resume_folder(context, folder_id) is not folder:
+                    return _error("folder_context", "A pasta, a conversa ou o provedor mudou. Escolha os arquivos novamente.")
+                relative_paths = dict.fromkeys(folder.relative_file(path) for path in paths)
+                tracked = dict(previous["files"]) if previous else {}
+                if len(tracked.keys() | relative_paths.keys()) > MAX_TRACKED_FILES:
+                    return _error("file_limit", f"O ponto pode acompanhar até {MAX_TRACKED_FILES} arquivos.")
+                tracked.update((path, folder.fingerprint(path)) for path in relative_paths)
+                snapshot = {"folder": folder.local_id, "files": tracked}
+                point = self._resume_points.set_snapshot(point_id, revision, snapshot)
+            return {"ok": True, "item": public_point(point)}
+        except ResumeConflict as error:
+            return _error("conflict", str(error))
+        except (OSError, ValueError):
+            return _error("files", "Escolha arquivos de código ou texto de até 1 MB dentro da pasta selecionada.")
+
+    def compare_resume_files(self, point_id: str, revision: int, context: str, folder_id: str) -> dict:
+        try:
+            with self._chat_lock:
+                folder = self._resume_folder(context, folder_id)
+                if folder is None:
+                    return _error("folder_context", "Escolha a pasta do projeto pelo ícone de pasta no chat.")
+                snapshot = self._resume_points.snapshot(point_id, revision)
+                if not snapshot:
+                    return _error("no_reference", "Escolha primeiro os arquivos que quer acompanhar.")
+                if snapshot["folder"] != folder.local_id:
+                    return _error("other_folder", "Escolha a pasta original deste ponto para conferir mudanças.")
+                files = []
+                for path, previous in snapshot["files"].items():
+                    try:
+                        status = "unchanged" if folder.fingerprint(path) == previous else "changed"
+                    except FileNotFoundError:
+                        status = "missing"
+                    except (OSError, ValueError):
+                        status = "unavailable"
+                    files.append({"path": path, "status": status})
+                return {"ok": True, "files": files}
+        except ResumeConflict as error:
+            return _error("conflict", str(error))
+        except ValueError as error:
+            return _error("invalid", str(error))
+        except OSError:
+            return _error("io", "Não foi possível abrir os arquivos acompanhados.")
+
+    def clear_resume_files(self, point_id: str, revision: int) -> dict:
+        try:
+            point = self._resume_points.set_snapshot(point_id, revision, None)
+            return {"ok": True, "item": public_point(point)}
+        except ResumeConflict as error:
+            return _error("conflict", str(error))
+        except ValueError as error:
+            return _error("invalid", str(error))
+        except OSError:
+            return _error("io", "Não foi possível desvincular os arquivos.")
 
     def prepare_resume_point(self, context: str) -> dict:
         if not self._resume_lock.acquire(blocking=False):

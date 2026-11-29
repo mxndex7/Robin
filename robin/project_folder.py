@@ -3,6 +3,7 @@
 import ctypes
 from contextlib import ExitStack, contextmanager
 from ctypes import wintypes
+from hashlib import sha256
 import os
 from pathlib import Path, PureWindowsPath
 import stat
@@ -24,6 +25,7 @@ _PRIVATE_NAMES = {
 _FILE_READ_LIMIT = 12
 _MAX_CALLS = 18
 _FILE_BYTES = 16 * 1024
+COMPARISON_FILE_BYTES = 1024 * 1024
 _MAX_READ_BYTES = 64 * 1024
 _SCAN_LIMIT = 256
 _LIST_LIMIT = 80
@@ -102,13 +104,14 @@ def _text_file(name: str) -> bool:
 
 
 @contextmanager
-def _open_path(path: Path, directory: bool):
+def _open_path(path: Path, directory: bool, max_bytes: int = MAX_FILE_BYTES, *, share_write: bool = True):
     # OPEN_REPARSE_POINT e BACKUP_SEMANTICS abrem o próprio item, inclusive diretórios.
     # Sem FILE_SHARE_DELETE, os ancestrais abertos não podem ser trocados durante a operação.
     access = 0x81 if directory else 0x80000000  # FILE_READ_ATTRIBUTES | FILE_LIST_DIRECTORY ou GENERIC_READ
-    handle = _kernel.CreateFileW(str(path), access, 0x3, None, 3, 0x02200000, None)
+    share = 0x3 if directory or share_write else 0x1
+    handle = _kernel.CreateFileW(str(path), access, share, None, 3, 0x02200000, None)
     if handle == _INVALID_HANDLE:
-        raise OSError
+        raise ctypes.WinError(ctypes.get_last_error())
     try:
         final = ctypes.create_unicode_buffer(32768)
         size = _kernel.GetFinalPathNameByHandleW(handle, final, len(final), 0)
@@ -119,7 +122,7 @@ def _open_path(path: Path, directory: bool):
             raise OSError
         if info.attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT or bool(info.attributes & _DIRECTORY) != directory:
             raise ValueError
-        if not directory and (info.links != 1 or info.size_high or info.size_low > MAX_FILE_BYTES):
+        if not directory and (info.links != 1 or info.size_high or info.size_low > max_bytes):
             raise ValueError
         yield handle, info
     finally:
@@ -142,28 +145,66 @@ class ProjectFolder:
             self._identity = info.identity
 
     @contextmanager
-    def _open(self, parts: tuple[str, ...], *, directory: bool, identity):
+    def _open(self, parts: tuple[str, ...], *, directory: bool, identity, max_bytes: int = MAX_FILE_BYTES,
+              share_write: bool = True):
         if self._is_protected(self._root.joinpath(*parts)):
             raise ValueError
         with ExitStack() as stack:
             path = Path(self._root.anchor)
-            handle, info = stack.enter_context(_open_path(path, directory=True))
-            for component in self._root.parts[1:]:
-                path /= component
+            try:
                 handle, info = stack.enter_context(_open_path(path, directory=True))
-                if info.attributes & _PRIVATE_ATTRIBUTES and path != Path.home() / "AppData":
-                    raise ValueError
+                for component in self._root.parts[1:]:
+                    path /= component
+                    handle, info = stack.enter_context(_open_path(path, directory=True))
+                    if info.attributes & _PRIVATE_ATTRIBUTES and path != Path.home() / "AppData":
+                        raise ValueError
+            except FileNotFoundError:
+                raise OSError("Pasta selecionada indisponível.") from None
             if info.attributes & _PRIVATE_ATTRIBUTES or (identity is not None and identity != info.identity):
                 raise ValueError
             for index, component in enumerate(parts):
                 path /= component
-                handle, info = stack.enter_context(_open_path(path, directory or index < len(parts) - 1))
+                handle, info = stack.enter_context(
+                    _open_path(path, directory or index < len(parts) - 1, max_bytes, share_write=share_write)
+                )
                 if info.attributes & _PRIVATE_ATTRIBUTES:
                     raise ValueError
             yield handle, info
 
     def reader(self):
         return FolderReader(self)
+
+    @property
+    def dialog_directory(self) -> str:
+        return str(self._root)
+
+    @property
+    def local_id(self) -> str:
+        key = (os.path.normcase(str(self._root)), self._identity)
+        return sha256(repr(key).encode("utf-8")).hexdigest()
+
+    def relative_file(self, chosen: str) -> str:
+        path = Path(chosen).relative_to(self._root)
+        return "/".join(_parts(path.as_posix()))
+
+    def fingerprint(self, relative: str) -> str:
+        data = self._read_bytes(_parts(relative), COMPARISON_FILE_BYTES, max_bytes=COMPARISON_FILE_BYTES,
+                                share_write=False)
+        if len(data) > COMPARISON_FILE_BYTES:
+            raise ValueError
+        return sha256(data).hexdigest()
+
+    def _read_bytes(self, parts: tuple[str, ...], limit: int, *, max_bytes: int = MAX_FILE_BYTES,
+                    share_write: bool = True) -> bytes:
+        if not parts or not _text_file(parts[-1]):
+            raise ValueError
+        with self._open(parts, directory=False, identity=self._identity, max_bytes=max_bytes,
+                        share_write=share_write) as (handle, _):
+            buffer = ctypes.create_string_buffer(limit + 1)
+            count = wintypes.DWORD()
+            if not _kernel.ReadFile(handle, buffer, len(buffer), ctypes.byref(count), None):
+                raise OSError
+        return buffer.raw[:count.value]
 
     def _is_protected(self, candidate: Path) -> bool:
         return any(candidate.is_relative_to(path) for path in self._protected)
@@ -230,17 +271,10 @@ class FolderReader:
         return {"ok": True, "itens": sorted(items), "parcial": False}
 
     def _read(self, parts: tuple[str, ...]) -> dict:
-        if not parts or not _text_file(parts[-1]):
-            raise ValueError
         if self._files >= _FILE_READ_LIMIT or self._bytes >= _MAX_READ_BYTES:
             return {"ok": False, "erro": "Limite de leitura de arquivos por mensagem atingido."}
         limit = min(_FILE_BYTES, _MAX_READ_BYTES - self._bytes)
-        with self._folder._open(parts, directory=False, identity=self._folder._identity) as (handle, _):
-            buffer = ctypes.create_string_buffer(limit + 1)
-            count = wintypes.DWORD()
-            if not _kernel.ReadFile(handle, buffer, len(buffer), ctypes.byref(count), None):
-                raise OSError
-        data = buffer.raw[:count.value]
+        data = self._folder._read_bytes(parts, limit)
         self._files += 1
         self._bytes += min(limit, len(data))
         cut = len(data) > limit

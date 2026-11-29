@@ -4,6 +4,47 @@ Assistente pessoal de desktop para Windows: conversa com o ChatGPT ou o Gemini, 
 
 A janela é **PyWebView** (WebView2). O Python cuida da lógica (provedores, memória, configuração, janela) e a interface é HTML, CSS e JavaScript puro com ES modules, sem etapa de build e sem CDN.
 
+## Instalar no Windows
+
+**[Baixar o instalador do Robin](https://github.com/mxndex7/Robin/releases)**. Na versão mais recente, abra **Assets**, baixe `Robin-x64.msi` e execute o arquivo. O instalador é para Windows 10 e 11 de 64 bits (x64). Ele instala o Robin para a sua conta e cria um atalho no menu Iniciar.
+
+### Pelo PowerShell
+
+Abra o PowerShell normal e cole o bloco inteiro. Ele busca o mesmo MSI nas releases oficiais, confere o SHA-256 e abre a janela de instalação.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    try {
+        $release = Invoke-RestMethod -UseBasicParsing 'https://api.github.com/repos/mxndex7/Robin/releases/latest'
+    } catch {
+        if ([int]$_.Exception.Response.StatusCode -eq 404) {
+            throw 'O instalador ainda não foi publicado. Consulte github.com/mxndex7/Robin/releases.'
+        }
+        throw
+    }
+    $asset = $release.assets | Where-Object name -EQ 'Robin-x64.msi' | Select-Object -First 1
+    if (!$asset -or $asset.digest -notmatch '^sha256:[0-9a-f]{64}$' -or
+        $asset.browser_download_url -notlike 'https://github.com/mxndex7/Robin/releases/download/*/Robin-x64.msi') {
+        throw 'O MSI oficial com SHA-256 ainda não está disponível nessa release.'
+    }
+    $file = Join-Path ([IO.Path]::GetTempPath()) ('Robin-' + [guid]::NewGuid().ToString('N') + '.msi')
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -OutFile $file
+        if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $asset.digest.Substring(7)) {
+            throw 'O arquivo baixado não passou na verificação de integridade.'
+        }
+        $installer = Join-Path $env:SystemRoot 'System32\msiexec.exe'
+        $setup = Start-Process $installer -ArgumentList '/i', ('"' + $file + '"'), '/norestart' -PassThru -Wait
+        if ($setup.ExitCode -notin 0, 1602, 3010) { throw "O Windows Installer retornou o código $($setup.ExitCode)." }
+    } finally {
+        Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
+    }
+}
+```
+
+Na primeira abertura, entre nas **Configurações**, conecte [ChatGPT](#chatgpt-no-robin) ou [Gemini](#chave-do-gemini-e-plano-gratuito) e envie uma mensagem. O MSI inclui o que o Robin usa do Python. Se o instalador pedir o **WebView2 Runtime**, baixe-o [no site da Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/) e abra o MSI novamente.
+
 ## O que o Robin é (e não é)
 
 - **É** um parceiro pessoal de memória e conversa: lembra do que você conta (pessoas, datas, planos, ideias, coisas a fazer), conversa com esse contexto e aconselha.
@@ -14,7 +55,7 @@ A janela é **PyWebView** (WebView2). O Python cuida da lógica (provedores, mem
 ## Requisitos e limites
 
 - **Só Windows 10 ou 11.** O código usa `winreg` e Win32 (moldura da janela, atalho global, bandeja, instância única, iniciar com o Windows); não roda em macOS nem Linux.
-- **Python 3.13** (as versões das dependências são fixas para ele).
+- **Python 3.13** para quem roda pelo código-fonte (as versões das dependências são fixas para ele).
 - **WebView2 Runtime** (já vem no Windows 11; no 10, instale pelo site da Microsoft se faltar).
 - Uma **conta do ChatGPT elegível** ou uma **chave da Gemini API**. O Supabase é opcional.
 
@@ -41,7 +82,7 @@ No plano gratuito, os limites que medi em **nov/2026** foram **5 pedidos por min
 
 ---
 
-## Instalar
+## Instalar pelo código-fonte
 
 Requisitos: veja [Requisitos e limites](#requisitos-e-limites).
 
@@ -84,6 +125,12 @@ Saída em `dist\Robin\Robin.exe` (`--onedir`, sem console). Para levar para outr
 - No fim, cria ou atualiza o atalho **Robin** no menu Iniciar (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Robin.lnk`), com o ícone e o AppUserModelID da janela (`scripts\shortcut.ps1`).
 
 Nenhum dado vai para o `dist`: o exe e o código-fonte usam a mesma pasta de dados.
+
+### Gerar o instalador da release
+
+Com o ambiente do Robin, Git e o SDK do .NET disponíveis, rode `.\scripts\build-installer.ps1` no PowerShell. O script usa o WiX Toolset para gerar `dist\instalador\Robin-x64.msi` a partir de um pacote PyInstaller novo. A versão do MSI vem de `APP_VERSION` em `robin/config.py`. Inclua no Git os novos recursos da interface antes de gerar o instalador.
+
+O arquivo `Robin-x64.msi` é o que vai como anexo na release do GitHub. Use o mesmo nome ao publicar, pois o comando do README procura esse arquivo. O programa fica em `%LOCALAPPDATA%\Programs\Robin` e os dados pessoais ficam em `%APPDATA%\Robin`. Para remover o programa, use **Aplicativos instalados** nas Configurações do Windows. Após reinstalar, você pode reativar **Iniciar com o Windows** nas Configurações do Robin.
 
 ---
 
@@ -147,6 +194,10 @@ No chat, digite **“Robin, guarda onde a gente parou”** para pedir um rascunh
 Em outra conversa, digite **“Vamos continuar o projeto”** ou abra **Pontos de retomada**. Escolha o projeto e clique em **Usar no chat** para colocar o resumo no campo de mensagem. Você pode revisar antes de enviar ao ChatGPT ou ao Gemini. Se precisar consultar arquivos, selecione a pasta de novo.
 
 Os pontos são guardados somente neste PC, em `retomadas.json` na pasta de dados do Robin. Cada projeto tem um ponto editável. A geração do rascunho usa a cota do provedor ativo.
+
+Para conferir o que mudou, escolha a pasta no chat, abra um ponto salvo e clique em **Acompanhar arquivos**. Você pode acompanhar até cinco arquivos de código ou texto de até 1 MB cada. Use **Escolher arquivos** para adicionar em outras subpastas ou atualizar a referência dos arquivos que selecionar novamente. Na próxima vez, selecione a mesma pasta e clique em **Conferir mudanças**.
+
+A conferência roda neste PC. A referência contém um identificador local da pasta, os caminhos relativos e as assinaturas dos arquivos. A operação dispensa chamadas ao provedor. Se mudar a pasta de lugar, desvincule os arquivos e crie uma nova referência.
 
 ### Conversas
 
