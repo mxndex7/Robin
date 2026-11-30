@@ -33,3 +33,6 @@ retomadas.json
 .retomadas-*.tmp
 capturas.json
 .capturas-*.tmp
+.robin-backups/
+*.robin-backup.zip
+.robin-backup-*.tmp

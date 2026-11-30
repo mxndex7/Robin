@@ -14,6 +14,7 @@ import secrets
 import threading
 import time
 import webbrowser
+from pathlib import Path
 from typing import Any, Optional
 
 from .config import (
@@ -36,6 +37,7 @@ from .config import (
     ENV_PALETTE,
     ENV_THEME,
     MAX_REOPEN_HISTORY_CHARS,
+    MEMORY_SEED,
     MOCK,
     PALETTES,
     PULL_MIN_INTERVAL,
@@ -49,6 +51,7 @@ from .config import (
 )
 from . import cloud_mock, timing
 from .attachments import attachment_limits, message_with_attachments, text_attachments
+from .backup import BACKUP_SUFFIX, BackupError, Backups
 from .project_folder import ProjectFolder
 from .resume_points import MAX_TRACKED_FILES, RESUME_FILE, ResumeConflict, ResumePoints, draft_excerpt, public_point
 from .brain import BrainError, LocalStore, StaleError
@@ -94,7 +97,7 @@ def cloud_transport():
 
 
 class RobinAPI:
-    def __init__(self):
+    def __init__(self, backup_result: dict | None = None):
         env = read_env()
         self._window: Any = None
         self._events: queue.Queue = queue.Queue()
@@ -109,6 +112,8 @@ class RobinAPI:
         self._resume_lock = threading.Lock()
         self._resume_points = ResumePoints(DATA_DIR / RESUME_FILE)
         self._captures = CaptureStore(DATA_DIR / CAPTURES_FILE)
+        self._backups = Backups(DATA_DIR, MEMORY_SEED, backup_result)
+        self._backup_result = backup_result
         self._attachment_turn: Optional[str] = None
         self._attachment_scope = secrets.token_hex(16)
         self._folder: Optional[tuple[str, str, ProjectFolder]] = None
@@ -1015,6 +1020,8 @@ class RobinAPI:
             "build": self._build,
             "theme": theme_preference(),
             "palette": palette_preference(),
+            "backup_available": self._window is not None and os.name == "nt",
+            "backup_result": self._backup_result,
             **self._desktop_settings(),
         }
 
@@ -1111,6 +1118,75 @@ class RobinAPI:
     def copy_text(self, text: str) -> dict:
         """Reserva do botão copiar quando a WebView nega navigator.clipboard."""
         return {"ok": set_clipboard_text(text or "")}
+
+    # ---------- backup local ----------
+
+    def _backup_error(self, error: Exception) -> dict:
+        return _error("backup", str(error) if isinstance(error, BackupError)
+                      else "Não foi possível acessar os arquivos do backup.")
+
+    def backup_status(self) -> dict:
+        try:
+            return {"ok": True, "can_restore": self._cloud is None, **self._backups.status()}
+        except (BackupError, OSError) as error:
+            return self._backup_error(error)
+
+    def export_backup(self) -> dict:
+        from webview import FileDialog
+
+        if self._window is None or os.name != "nt":
+            return _error("no_backup", "O backup está disponível no app do Windows.")
+        paths = self._window.create_file_dialog(
+            FileDialog.SAVE, directory=str(Path.home()), save_filename=f"Robin-{time.strftime('%Y-%m-%d')}{BACKUP_SUFFIX}",
+            file_types=("Backup do Robin (*.zip)",),
+        )
+        if not paths:
+            return {"ok": True, "cancelled": True}
+        try:
+            target = Path(paths[0])
+            with self._chat_lock:
+                if self._service.is_generating:
+                    return _error("busy", "Aguarde a resposta terminar antes de exportar.")
+                self._backups.export(target, cloud_core=self._cloud is not None)
+            return {"ok": True, "name": target.name}
+        except (BackupError, OSError, ValueError) as error:
+            return self._backup_error(error)
+
+    def preview_backup(self) -> dict:
+        from webview import FileDialog
+
+        if self._window is None or os.name != "nt":
+            return _error("no_backup", "O backup está disponível no app do Windows.")
+        if self._cloud is not None:
+            return _error("backup_cloud", "Desconecte o Supabase deste PC antes de restaurar um backup local.")
+        paths = self._window.create_file_dialog(FileDialog.OPEN, allow_multiple=False, file_types=("Backup ZIP (*.zip)",))
+        if not paths:
+            return {"ok": True, "cancelled": True}
+        try:
+            return {"ok": True, "preview": self._backups.preview(Path(paths[0]))}
+        except (BackupError, OSError, ValueError) as error:
+            return self._backup_error(error)
+
+    def stage_backup_restore(self, token: str, replace: list[str]) -> dict:
+        if not isinstance(token, str) or not isinstance(replace, list) or len(replace) > 5:
+            return _error("invalid_backup", "Escolha de restauração inválida.")
+        try:
+            with self._chat_lock:
+                if self._cloud is not None:
+                    return _error("backup_cloud", "Desconecte o Supabase deste PC antes de restaurar um backup local.")
+                if self._service.is_generating:
+                    return _error("busy", "Aguarde a resposta terminar antes de restaurar.")
+                self._backups.stage(token, replace)
+            return {"ok": True}
+        except (BackupError, OSError, ValueError) as error:
+            return self._backup_error(error)
+
+    def cancel_backup_restore(self) -> dict:
+        try:
+            self._backups.cancel()
+            return {"ok": True}
+        except (BackupError, OSError) as error:
+            return self._backup_error(error)
 
     def open_data_dir(self) -> dict:
         """Abre a pasta de dados (memory.md, .env) no Explorador."""

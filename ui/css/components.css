@@ -2372,6 +2372,49 @@
   font-size: var(--text-2xs);
 }
 
+.backup-settings,
+.backup-preview,
+.backup-preview__groups {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.backup-settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.backup-settings__path,
+.backup-preview__examples {
+  overflow-wrap: anywhere;
+}
+
+.backup-preview {
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border: var(--line) solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.backup-preview__group {
+  padding-block: var(--space-2);
+  border-bottom: var(--line) solid var(--border);
+}
+
+.backup-preview__group :is(select, details) {
+  margin-top: var(--space-2);
+}
+
+.backup-preview__examples summary {
+  cursor: pointer;
+}
+
+.backup-preview__examples p {
+  margin-top: var(--space-2);
+}
+
 .resume-points {
   display: grid;
   gap: var(--space-3);

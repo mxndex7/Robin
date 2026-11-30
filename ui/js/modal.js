@@ -5,6 +5,7 @@
 // (desligado por padrão; só disponível quando a pasta de dados é um repositório e sem o Supabase).
 
 import { call } from "./bridge.js";
+import { createBackupSettings } from "./backup.js";
 import { createHotkeyEditor } from "./hotkey-editor.js";
 import { describeCloud } from "./cloud.js";
 import { animateIn, animateOut, fadeBackdrop, openLayer, trapFocus } from "./overlay.js";
@@ -37,6 +38,7 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
   const gitHelp = document.getElementById("git-help");
   const dataDir = document.getElementById("data-dir");
   const openDataDir = document.getElementById("open-data-dir");
+  const backup = createBackupSettings();
   const footer = document.getElementById("settings-footer");
   const hotkey = createHotkeyEditor("hotkey", "set_hotkey");
   const captureHotkey = createHotkeyEditor("capture-hotkey", "set_capture_hotkey");
@@ -225,6 +227,7 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
       chatgptTimer = setTimeout(pollChatGPT, 750);
     }
     setCloud(settings);
+    backup.refresh(settings.backup_available);
     setGit(settings);
     setDataDir(settings.data_dir);
     hotkey.set(settings.hotkey, settings.hotkey_error);
@@ -327,6 +330,7 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
       return;
     }
     setCloud(result);
+    backup.refresh();
     onCloudChanged?.(result.cloud);
     toast("Supabase conectado: sincronizando a memória", { iconName: "network" });
   });
@@ -371,6 +375,7 @@ export function createSettings({ onProviderChanged, onSyncChanged, onCloudChange
     }
     setCloud(result);
     setGit(result);
+    backup.refresh();
     onCloudChanged?.(null);
     toast("Supabase desconectado: a memória volta a ficar só neste PC");
   });

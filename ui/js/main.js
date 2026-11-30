@@ -280,6 +280,10 @@ async function init() {
   await sidebar.load();
   playIntro();
   setStatus("ready", "Pronto");
+  if (settingsState.backup_result) {
+    const { state: restoreState, message } = settingsState.backup_result;
+    toast(message, restoreState === "failed" ? { tone: "error" } : { iconName: "save" });
+  }
   if (!hasOpenLayer()) {
     if (currentState.has_key) composer.focus();
     else $("#first-use button:not([hidden])").focus();

@@ -68,6 +68,16 @@ Enquanto o chat usa uma pasta ou anexos, as ações de memória pelo chat ficam 
 - **No provedor.** Ao conversar, o provedor ativo recebe a mensagem e o contexto relevante, como o núcleo, trechos da memória e mensagens recentes. Também recebe os anexos enviados e os trechos que consulta da pasta selecionada. Respostas que citem esses trechos ficam no histórico. Com o Gemini, a busca por significado também pode enviar texto para calcular embeddings. [Termos da Gemini API](https://ai.google.dev/gemini-api/terms)
 - **Entre PCs.** O Supabase é opcional e sincroniza a memória e as conversas do Gemini no seu próprio projeto. As conversas do ChatGPT, as capturas e os pontos de retomada ficam no PC.
 
+### Backup e restauração
+
+Em **Configurações → Backup e restauração**, use **Exportar backup** para salvar conversas, memória, núcleo, capturas e pontos de retomada em um arquivo `.robin-backup.zip`. O ZIP contém dados pessoais em texto legível. Guarde-o em local privado.
+
+No PC de destino, abra **Restaurar backup**, confira a prévia e escolha quais versões usar nos conflitos. O padrão é manter a versão deste PC e acrescentar os itens que faltam. Clique em **Restaurar ao reabrir**, feche o Robin com **Sair** na bandeja e abra-o novamente. O Robin guarda uma cópia dos dados anteriores na pasta `.robin-backups`.
+
+Com Supabase, a exportação usa a cópia que está no PC. Restaure com o Supabase desconectado no destino. Ao reconectar um projeto já usado neste PC, a sincronização pode substituir ou remover dados locais restaurados para refletir o conteúdo da nuvem.
+
+Reconecte ChatGPT ou Gemini para conversar. O histórico do ChatGPT pode ser consultado no destino. O envio na mesma conversa depende de o perfil original continuar disponível.
+
 ### Configurar o Supabase
 
 1. Crie um projeto dedicado ao Robin no Supabase.

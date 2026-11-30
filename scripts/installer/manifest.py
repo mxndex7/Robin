@@ -39,7 +39,8 @@ def write_manifest(bundle: Path, output: Path, upgrade_code: UUID, product: str)
         relative = path.relative_to(bundle)
         if relative != Path("Robin.exe") and relative.parts[0] != "_internal":
             raise ValueError(f"Arquivo extra na distribuição: {relative.name}")
-        if any(part.casefold().startswith(".env") or part.casefold() in {
+        if any(part.casefold().startswith((".env", ".robin-backup")) or part.casefold().endswith(".robin-backup.zip")
+               or part.casefold() in {
             "memory.md", "brain.json", "chatgpt-session.bin", "conversas", "retomadas.json", "sync.json",
             "sync-conversas.json", "capturas.json",
         } for part in relative.parts):

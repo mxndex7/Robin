@@ -473,6 +473,30 @@
           <p class="field-note">O <span class="mono">memory.md</span> e o <span class="mono">.env</span> (API Key, modelo) ficam aqui, para o exe e para o código-fonte.</p>
         </div>
 
+        <div class="modal__section backup-settings" id="backup-settings" hidden>
+          <p class="setting-row__title">Backup e restauração</p>
+          <p class="field-hint">Guarde suas conversas, memória, núcleo, capturas e pontos de retomada em um ZIP. Reconecte suas contas no PC de destino.</p>
+          <div class="backup-settings__actions">
+            <button class="btn btn--secondary btn--sm" type="button" id="backup-export">Exportar backup</button>
+            <button class="btn btn--secondary btn--sm" type="button" id="backup-preview">Restaurar backup</button>
+            <button class="btn btn--secondary btn--sm" type="button" id="backup-cancel" hidden>Cancelar restauração</button>
+          </div>
+          <p class="field-hint" id="backup-status" role="status"></p>
+          <p class="field-hint backup-settings__path" id="backup-previous" hidden></p>
+          <form class="backup-preview" id="backup-form" hidden>
+            <p class="setting-row__title" id="backup-name"></p>
+            <p class="field-hint" id="backup-date" hidden></p>
+            <p class="field-hint">Revise o que será acrescentado e escolha a versão que deseja usar quando houver diferenças.</p>
+            <div class="backup-preview__groups" id="backup-groups"></div>
+            <p class="field-note">Ao reconectar um Supabase já usado neste PC, a sincronização pode substituir ou remover dados locais restaurados.</p>
+            <p class="field-note">A restauração será aplicada ao reabrir o Robin. Feche com <strong>Sair</strong> no menu da bandeja.</p>
+            <div class="backup-settings__actions">
+              <button class="btn btn--primary btn--sm" type="submit" id="backup-stage">Restaurar ao reabrir</button>
+              <button class="btn btn--ghost btn--sm" type="button" id="backup-close-preview">Voltar</button>
+            </div>
+          </form>
+        </div>
+
         <div class="modal__section" id="git-section">
           <div class="setting-row">
             <div class="setting-row__text">

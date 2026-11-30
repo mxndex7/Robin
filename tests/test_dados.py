@@ -112,7 +112,7 @@ def test_ensure_cria_a_pasta_com_gitignore_sem_sobrescrever(tmp_path):
     assert (target / ".gitignore").read_text(encoding="utf-8").splitlines() == [
         ".env", "mock/", "brain.json", "brain.*.json", ".brain-*.tmp", "sync.json", ".sync-*.tmp", "instancia.json",
         "conversas/", "sync-conversas.json", "chatgpt-session.bin", ".chatgpt-*.tmp", "retomadas.json", ".retomadas-*.tmp",
-        "capturas.json", ".capturas-*.tmp",
+        "capturas.json", ".capturas-*.tmp", ".robin-backups/", "*.robin-backup.zip", ".robin-backup-*.tmp",
     ]
 
     # Um .gitignore antigo mantém as linhas do usuário e ganha só as que faltam (o cérebro, as conversas).
@@ -123,6 +123,7 @@ def test_ensure_cria_a_pasta_com_gitignore_sem_sobrescrever(tmp_path):
         "conversas/\nsync-conversas.json\nchatgpt-session.bin\n.chatgpt-*.tmp\n"
         "retomadas.json\n.retomadas-*.tmp\n"
         "capturas.json\n.capturas-*.tmp\n"
+        ".robin-backups/\n*.robin-backup.zip\n.robin-backup-*.tmp\n"
     )
     datadir.ensure(target)  # nada muda na segunda vez
     assert (target / ".gitignore").read_text(encoding="utf-8").count("brain.json") == 1
@@ -132,8 +133,10 @@ def test_dados_privados_ficam_fora_do_git_da_pasta_de_dados(tmp_path):
     target = tmp_path / "Robin"
     datadir.ensure(target)
     (target / "conversas").mkdir()
+    (target / ".robin-backups").mkdir()
     names = ("brain.json", "memory.md", "brain.corrompido-20261030-120000.json", ".brain-abc.tmp",
-             "conversas/a.json", "retomadas.json", ".retomadas-abc.tmp", "capturas.json", ".capturas-abc.tmp")
+             "conversas/a.json", "retomadas.json", ".retomadas-abc.tmp", "capturas.json", ".capturas-abc.tmp",
+             ".robin-backups/pendente.zip", "dados.robin-backup.zip", ".robin-backup-abc.tmp")
     for name in names:
         (target / name).write_text("{}", encoding="utf-8")
     subprocess.run(["git", "init", "-q"], cwd=target, check=True)

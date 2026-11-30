@@ -12,6 +12,7 @@ import webview
 
 from robin import config, datadir, startup
 from robin.api import RobinAPI
+from robin.backup import BackupError, RecoveryError, apply_pending
 from robin.build import current_build, running_build, same_build, write_instance_file
 from robin.desktop import Desktop
 from robin.instance import (
@@ -144,11 +145,23 @@ def main() -> None:
     write_instance_file(config.DATA_DIR, mine)
     logger.info("Robin %s aberto (%s), pid %d", config.APP_VERSION, mine["label"], os.getpid())
     datadir.prepare()
+    try:
+        env = config.read_env()
+        backup_result = apply_pending(
+            config.DATA_DIR,
+            cloud_connected=bool(env.get(config.ENV_SUPABASE_URL, "").strip()
+                                 and env.get(config.ENV_SUPABASE_KEY, "").strip()),
+        )
+    except (BackupError, RecoveryError, OSError):
+        logger.exception("A restauração aguarda recuperação. Os dados não serão carregados.")
+        tray_notice("Não foi possível recuperar a restauração. Confira a pasta de dados e reabra o Robin.",
+                    config.ICON_FILE)
+        return
     if config.MOCK:
         print(f"[Robin] MODO SIMULAÇÃO ativo (ROBIN_MOCK=1): respostas locais, sem API Key. Dados em {config.DATA_DIR}")
 
     set_app_user_model_id(config.APP_USER_MODEL_ID)
-    api = RobinAPI()
+    api = RobinAPI(backup_result=backup_result)
     # Fundo e moldura já no tema e na paleta da interface: a janela não pisca com outras cores.
     theme = config.resolve_theme(config.theme_preference())
     palette = config.palette_preference()
