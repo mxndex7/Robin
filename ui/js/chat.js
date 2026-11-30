@@ -174,6 +174,9 @@ export function createChat({ composer, onModelChanged, onProviderChanged }) {
   const list = document.getElementById("messages");
   const empty = document.getElementById("empty-state");
   const dock = document.querySelector(".composer-dock");
+  const form = document.getElementById("composer");
+  const homeSlot = document.getElementById("home-composer");
+  const chatSlot = document.getElementById("chat-composer-slot");
   const toBottom = document.getElementById("scroll-bottom");
 
   let generating = false;
@@ -186,16 +189,41 @@ export function createChat({ composer, onModelChanged, onProviderChanged }) {
   let stopRequested = false;
   let follow = true;
   let smoothScrolling = false;
+  let dockSlide = null;
+
+  // O mesmo formulário fica na tela inicial e na conversa, com o estado e os atalhos preservados.
+  function measureDock() {
+    main.style.setProperty("--dock-h", `${empty.hidden ? dock.offsetHeight : 0}px`);
+  }
+
+  function setHome(visible, origin = null) {
+    if (visible === !empty.hidden) return;
+    dockSlide?.cancel();
+    const focused = document.activeElement;
+    const restoreFocus = dock.contains(focused);
+    (visible ? homeSlot : chatSlot).append(dock);
+    empty.hidden = !visible;
+    main.classList.toggle("is-home", visible);
+    if (restoreFocus) focused.focus({ preventScroll: true });
+    measureDock();
+    if (origin) {
+      const { left, top } = form.getBoundingClientRect();
+      const { panel, easeOut } = motion();
+      dockSlide = form.animate(
+        [{ translate: `${origin.left - left}px ${origin.top - top}px` }, { translate: "0px 0px" }],
+        { duration: panel, easing: easeOut },
+      );
+    }
+  }
 
   // ---------- rolagem ----------
 
-  // O espaço no fim da conversa acompanha a altura do composer (que cresce até ~8 linhas).
-  new ResizeObserver(() => main.style.setProperty("--dock-h", `${dock.offsetHeight}px`)).observe(dock);
+  new ResizeObserver(measureDock).observe(dock);
 
   const distanceFromEnd = () => conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight;
 
   function updateScrollButton() {
-    toBottom.classList.toggle("is-visible", distanceFromEnd() > BUTTON_THRESHOLD);
+    toBottom.classList.toggle("is-visible", empty.hidden && distanceFromEnd() > BUTTON_THRESHOLD);
   }
 
   function stickToEnd() {
@@ -491,10 +519,11 @@ export function createChat({ composer, onModelChanged, onProviderChanged }) {
       if (files.length || folderId) return;
     }
     if (generating) return;
-    empty.hidden = true;
+    const origin = !empty.hidden && !prefersReducedMotion() ? form.getBoundingClientRect() : null;
+    composer.clear();
+    setHome(false, origin);
     for (const card of list.querySelectorAll(".message--error")) card.classList.add("is-stale");
     const userMessage = appendUser(text || "Analise os arquivos anexados.", files.map((file) => file.name));
-    composer.clear();
 
     const payload = files.map(({ name, content }) => ({ name, content }));
     const result = await startGeneration(() => call("send_message", text, payload, context, folderId));
@@ -565,7 +594,7 @@ export function createChat({ composer, onModelChanged, onProviderChanged }) {
     for (const message of messages) message.remove();
     render();
     const filled = Boolean(list.querySelector(".message"));
-    empty.hidden = filled;
+    setHome(!filled);
     if (filled) {
       const { base, easeOut } = motion();
       for (const message of list.querySelectorAll(".message")) message.animate([{ opacity: 0 }, { opacity: 1 }], { duration: base, easing: easeOut });
@@ -573,7 +602,7 @@ export function createChat({ composer, onModelChanged, onProviderChanged }) {
       playEmptyIntro();
     }
     follow = true;
-    conversation.scrollTop = conversation.scrollHeight;
+    conversation.scrollTop = filled ? conversation.scrollHeight : 0;
     updateScrollButton();
   }
 

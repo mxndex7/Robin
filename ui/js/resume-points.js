@@ -19,7 +19,7 @@ const fileStatuses = {
   unavailable: "Indisponível para leitura",
 };
 
-export function createResumePoints({ context, folder, canDraft, onUse }) {
+export function createResumePoints({ context, folder, canDraft, onUse, onChanged }) {
   const get = (name) => document.getElementById(`resume-${name}`);
   const overlay = get("overlay");
   const modal = get("modal");
@@ -112,6 +112,7 @@ export function createResumePoints({ context, folder, canDraft, onUse }) {
     renderList();
     renderFiles();
     status.textContent = message;
+    onChanged?.();
   }
 
   async function run(message, action, apply) {
@@ -151,7 +152,7 @@ export function createResumePoints({ context, folder, canDraft, onUse }) {
     });
   }
 
-  async function open(mode = "list", requestedContext = context()) {
+  async function open(mode = "list", requestedContext = context(), pointId = null) {
     if (close) return;
     const ticket = ++epoch;
     items = [];
@@ -162,7 +163,8 @@ export function createResumePoints({ context, folder, canDraft, onUse }) {
     get("close").focus();
     await run("Carregando pontos…", () => call("list_resume_points"), (result) => {
       items = result.items;
-      select(mode === "list" && items.length === 1 ? items[0] : null);
+      const preferred = mode === "list" ? items.find((item) => item.id === pointId) : null;
+      select(preferred ?? (mode === "list" && items.length === 1 ? items[0] : null));
     });
     if (ticket === epoch && mode === "draft") await prepare(requestedContext);
   }
@@ -181,6 +183,7 @@ export function createResumePoints({ context, folder, canDraft, onUse }) {
       items = [result.item, ...items.filter((item) => item.id !== result.item.id)];
       select(result.item);
       status.textContent = "Ponto salvo neste PC.";
+      onChanged?.();
       use.focus();
     });
   });
@@ -234,6 +237,7 @@ export function createResumePoints({ context, folder, canDraft, onUse }) {
       items = items.filter((item) => item.id !== previous.id);
       select(null);
       status.textContent = "Ponto excluído.";
+      onChanged?.();
       newPoint.focus();
     });
   }, { restore: () => document.createTextNode("Excluir"), label: "Excluir ponto?" });

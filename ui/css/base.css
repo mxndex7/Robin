@@ -1,24 +1,53 @@
 /* Base: fontes locais, reset, tipografia, ícones, foco, seleção e scrollbar. Só tokens. */
 
-/* Geologica e Martian Mono: subconjunto latino (cobre o português), variáveis. A Geist Mono fica só
-   como reserva dos símbolos que a Martian não tem (─ ├ → ≥) e só carrega quando um deles aparece. */
+/* Fontes locais, subconjunto latino. A Geist Mono cobre símbolos que faltam no código. */
+
 @font-face {
-  font-family: "Geologica";
-  src: url("../assets/fonts/Geologica-Variable.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: oblique 0deg 12deg;
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("../assets/fonts/AtkinsonHyperlegibleNext-Variable.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
   font-display: block;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
-  font-family: "Martian Mono";
-  src: url("../assets/fonts/MartianMono-Variable.woff2") format("woff2");
-  font-weight: 100 800;
-  font-stretch: 75% 112.5%;
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("../assets/fonts/AtkinsonHyperlegibleNext-Italic-Variable.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Newsreader";
+  src: url("../assets/fonts/Newsreader-Variable.woff2") format("woff2");
+  font-weight: 200 800;
   font-style: normal;
   font-display: block;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../assets/fonts/IBMPlexMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../assets/fonts/IBMPlexMono-Semibold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../assets/fonts/IBMPlexMono-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
 }
 
 @font-face {
@@ -48,7 +77,6 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--text-base);
-  font-variation-settings: var(--font-sans-axes);
   line-height: var(--leading-normal);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -58,6 +86,7 @@ body {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
   color: inherit;
@@ -84,13 +113,11 @@ p {
   margin: 0;
 }
 
-/* Onde a fonte é a mono: a Martian na largura em que mede 0,6em (a sans não tem eixo de largura). */
+/* Fonte monoespaçada para código e identificadores técnicos. */
 code,
 pre,
-kbd,
 .mono {
   font-family: var(--font-mono);
-  font-stretch: var(--font-mono-stretch);
 }
 
 svg {
@@ -137,8 +164,9 @@ svg {
   white-space: nowrap;
 }
 
-/* Teclas: mono pequena, com a base mais grossa de uma tecla de verdade. */
+/* Teclas com uma base mais grossa. */
 kbd {
+  font-family: var(--font-sans);
   display: inline-flex;
   align-items: center;
   height: var(--kbd-h);

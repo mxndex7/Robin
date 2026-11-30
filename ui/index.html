@@ -24,8 +24,8 @@
       }
     </script>
     <link rel="icon" href="assets/brand/robin.ico" sizes="any" />
-    <link rel="preload" href="assets/fonts/Geologica-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="assets/fonts/MartianMono-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/AtkinsonHyperlegibleNext-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/Newsreader-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="css/tokens.css" />
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/components.css" />
@@ -68,7 +68,6 @@
         <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="M12 5v14" /></symbol>
         <symbol id="i-square-pen" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" /></symbol>
         <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></symbol>
-        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></symbol>
         <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /><circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /><circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /><circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" /></symbol>
         <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01" /><path d="M8.5 16.43a5 5 0 0 1 7 0" /><path d="M2 8.82a15 15 0 0 1 4.17-2.65" /><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76" /><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68" /><path d="M5 12.86a10 10 0 0 1 5.17-2.69" /><path d="m2 2 20 20" /></symbol>
         <!-- Marca do Robin: o R de assets/brand/robin-symbol.svg (traço da esquerda + corpo). O corpo usa
@@ -199,7 +198,7 @@
       </aside>
 
       <!-- Conversa -->
-      <main class="main" id="main">
+      <main class="main is-home" id="main">
         <header class="chat-header">
           <button class="icon-btn" id="sidebar-toggle" aria-label="Alternar painel lateral (Ctrl+B)" aria-expanded="true" aria-controls="sidebar">
             <svg class="icon"><use href="#i-panel-left" /></svg>
@@ -219,22 +218,11 @@
             <span>Comandos</span>
             <kbd>Ctrl K</kbd>
           </button>
-          <!-- Mostra para onde o clique leva: no escuro, o sol; no claro, a lua (theme.js). -->
-          <button class="icon-btn theme-toggle" id="theme-toggle" type="button" aria-label="Usar o tema claro">
-            <svg class="icon theme-toggle__light"><use href="#i-sun" /></svg>
-            <svg class="icon theme-toggle__dark"><use href="#i-moon" /></svg>
-          </button>
           <!-- A conversa atual continua guardada (aba Conversas): nova conversa não pede confirmação. -->
-          <button class="icon-btn" id="header-new-chat" aria-label="Nova conversa (Ctrl+L)">
+          <button class="icon-btn" id="header-new-chat" type="button" aria-label="Nova conversa (Ctrl+L)" title="Nova conversa (Ctrl+L)">
             <svg class="icon"><use href="#i-square-pen" /></svg>
           </button>
-          <button class="icon-btn" id="open-resume-points" type="button" aria-label="Pontos de retomada" title="Pontos de retomada" hidden>
-            <svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw" /></svg>
-          </button>
-          <button class="icon-btn" id="open-captures" type="button" aria-label="Capturas rápidas" title="Capturas rápidas" hidden>
-            <svg class="icon" aria-hidden="true"><use href="#i-pencil" /></svg>
-          </button>
-          <button class="icon-btn" id="open-settings" aria-label="Configurações">
+          <button class="icon-btn" id="open-settings" type="button" aria-label="Configurações" title="Configurações">
             <svg class="icon"><use href="#i-settings" /></svg>
           </button>
         </header>
@@ -247,8 +235,8 @@
                 <polygon class="mark__stem" points="98,94 134,93 91,177 54,182" />
                 <path class="mark__body" d="M76 72L69 84C98 80 134 80 148 86C156 90 156 102 144 107C140 109 137 110 134 110L119 140L181 208L155 118C182 114 197 101 195 85C193 69 175 62 148 63C122 64 97 68 76 72Z" />
               </svg>
-              <h1 class="empty__title" id="empty-title">O que vamos resolver hoje?</h1>
-              <p class="empty__subtitle" id="empty-subtitle">Arquitetura, depuração e Git, direto ao ponto.</p>
+              <h1 class="empty__title" id="empty-title">Boas-vindas ao Robin</h1>
+              <p class="empty__subtitle" id="empty-subtitle" hidden></p>
 
               <div class="first-use" id="first-use" hidden>
                 <div class="first-use__providers">
@@ -259,57 +247,50 @@
               </div>
               <button class="btn btn--secondary first-use" id="first-use-resume" type="button" hidden>Conectar um provedor</button>
 
-              <div class="suggestions" id="suggestions">
-                <button class="suggestion" data-prompt="Revise este diff e aponte riscos, regressões e o que falta testar:&#10;&#10;">
-                  <svg class="icon"><use href="#i-file-diff" /></svg>
-                  <span class="suggestion__title">Revisar um diff</span>
-                  <span class="suggestion__desc">Riscos, regressões e testes faltando.</span>
+              <div class="home-composer" id="home-composer">
+                <div class="composer-dock">
+                  <button class="scroll-bottom" id="scroll-bottom" type="button" aria-label="Ir para o fim">
+                    <svg class="icon"><use href="#i-arrow-down" /></svg>
+                  </button>
+                  <form class="composer" id="composer" autocomplete="off">
+                    <ul class="composer__attachments file-chips" id="composer-attachments" aria-label="Arquivos e pasta selecionados" hidden></ul>
+                    <input id="composer-file-input" type="file" multiple hidden>
+                    <textarea class="composer__input" id="composer-input" rows="1" placeholder="Pergunte ao Robin" aria-label="Mensagem"></textarea>
+                    <div class="composer__row">
+                      <button class="icon-btn icon-btn--sm" id="attach-button" type="button" aria-label="Anexar arquivos" title="Anexar arquivos">
+                        <svg class="icon icon--sm" aria-hidden="true"><use href="#i-paperclip" /></svg>
+                      </button>
+                      <button class="icon-btn icon-btn--sm" id="folder-button" type="button" aria-label="Abrir pasta para leitura" title="Abrir pasta para leitura" hidden>
+                        <svg class="icon icon--sm" aria-hidden="true"><use href="#i-folder" /></svg>
+                      </button>
+                      <span class="composer__hint"><kbd>Enter</kbd> envia <kbd>Shift Enter</kbd> quebra linha</span>
+                      <span class="composer__count" id="composer-count" hidden></span>
+                      <button class="send-btn" id="send-button" type="submit" aria-label="Enviar" disabled>
+                        <svg class="icon send-btn__icon send-btn__icon--send"><use href="#i-arrow-up" /></svg>
+                        <svg class="icon send-btn__icon send-btn__icon--stop"><use href="#i-stop" /></svg>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <div class="home-actions" id="home-actions" role="group" aria-label="Ações da tela inicial" hidden>
+                <button class="home-action" id="home-captures" type="button" aria-labelledby="home-captures-label" aria-describedby="home-captures-description" hidden>
+                  <span class="home-action__icon"><svg class="icon" aria-hidden="true"><use href="#i-pencil" /></svg></span>
+                  <span class="home-action__title" id="home-captures-label">Revisar capturas</span>
+                  <span class="home-action__desc" id="home-captures-description">Veja suas anotações pendentes.</span>
                 </button>
-                <button class="suggestion" data-prompt="Diagnostique este erro e aponte a causa raiz:&#10;&#10;">
-                  <svg class="icon"><use href="#i-bug" /></svg>
-                  <span class="suggestion__title">Diagnosticar um erro</span>
-                  <span class="suggestion__desc">Do stack trace à causa raiz.</span>
-                </button>
-                <button class="suggestion" data-prompt="Me ajude a dividir estas mudanças em commits atômicos, com mensagens claras:&#10;&#10;">
-                  <svg class="icon"><use href="#i-commit" /></svg>
-                  <span class="suggestion__title">Planejar um commit</span>
-                  <span class="suggestion__desc">Commits atômicos e mensagens claras.</span>
-                </button>
-                <button class="suggestion" data-prompt="Desenhe a arquitetura para o seguinte requisito, com componentes, contratos e trade-offs:&#10;&#10;">
-                  <svg class="icon"><use href="#i-network" /></svg>
-                  <span class="suggestion__title">Desenhar uma arquitetura</span>
-                  <span class="suggestion__desc">Componentes, contratos e trade-offs.</span>
+                <button class="home-action" id="home-resume" type="button" aria-labelledby="home-resume-label" aria-describedby="home-resume-description" hidden>
+                  <span class="home-action__icon"><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw" /></svg></span>
+                  <span class="home-action__title" id="home-resume-label">Retomar um projeto</span>
+                  <span class="home-action__desc" id="home-resume-description">Abra ou crie um ponto de retomada.</span>
                 </button>
               </div>
             </div>
           </div>
         </section>
 
-        <div class="composer-dock">
-          <button class="scroll-bottom" id="scroll-bottom" type="button" aria-label="Ir para o fim">
-            <svg class="icon"><use href="#i-arrow-down" /></svg>
-          </button>
-          <form class="composer" id="composer" autocomplete="off">
-            <ul class="composer__attachments file-chips" id="composer-attachments" aria-label="Arquivos e pasta selecionados" hidden></ul>
-            <input id="composer-file-input" type="file" multiple hidden>
-            <textarea class="composer__input" id="composer-input" rows="1" placeholder="Pergunte ao Robin" aria-label="Mensagem"></textarea>
-            <div class="composer__row">
-              <button class="icon-btn icon-btn--sm" id="attach-button" type="button" aria-label="Anexar arquivos" title="Anexar arquivos">
-                <svg class="icon icon--sm" aria-hidden="true"><use href="#i-paperclip" /></svg>
-              </button>
-              <button class="icon-btn icon-btn--sm" id="folder-button" type="button" aria-label="Abrir pasta para leitura" title="Abrir pasta para leitura" hidden>
-                <svg class="icon icon--sm" aria-hidden="true"><use href="#i-folder" /></svg>
-              </button>
-              <span class="composer__hint"><kbd>Enter</kbd> envia <kbd>Shift Enter</kbd> quebra linha</span>
-              <span class="composer__count" id="composer-count" hidden></span>
-              <button class="send-btn" id="send-button" type="submit" aria-label="Enviar" disabled>
-                <svg class="icon send-btn__icon send-btn__icon--send"><use href="#i-arrow-up" /></svg>
-                <svg class="icon send-btn__icon send-btn__icon--stop"><use href="#i-stop" /></svg>
-              </button>
-            </div>
-          </form>
-          <p class="composer-caption">Robin • Operações críticas de código e Git exigem confirmação explícita.</p>
-        </div>
+        <div id="chat-composer-slot"></div>
 
         <!-- Popover do seletor de modelo -->
         <div class="popover model-popover" id="model-popover" hidden>

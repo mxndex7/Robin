@@ -150,7 +150,7 @@
   .btn:active:not(:disabled),
   .icon-btn:active,
   .send-btn:active:not(:disabled),
-  .suggestion:active {
+  .home-action:active {
     transform: none;
   }
 
@@ -164,11 +164,6 @@
     transform: none;
   }
 
-  /* O ícone do tema troca só em fade, sem girar. */
-  .theme-toggle > .icon {
-    transition: opacity var(--dur-1) linear;
-  }
-
   .dirty-dot {
     transform: skewX(var(--slant));
   }
@@ -177,7 +172,7 @@
   .error-card__summary .icon,
   .switch__thumb,
   .sidebar__tab::after,
-  .suggestion::before {
+  .home-action::before {
     transition-duration: 1ms;
   }
 }

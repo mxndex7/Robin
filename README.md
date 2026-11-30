@@ -53,9 +53,9 @@ Você pode conectar os dois provedores e escolher qual usar em novas conversas. 
 
 | Recurso | Como usar |
 | --- | --- |
-| **Captura rápida** | Pressione `Ctrl+Alt+N`, mesmo com o Robin na bandeja. Digite e pressione **Enter** para salvar ou **Esc** para cancelar. No cabeçalho, abra **Capturas rápidas** para resolver ou reabrir anotações. |
-| **Memória e núcleo** | Peça ao Robin para lembrar de algo e revise as notas e tarefas na aba **Memória**. Use **Núcleo** para editar seu nome, preferências e instruções. |
-| **Pontos de retomada** | Peça “Robin, guarda onde a gente parou” ou crie um ponto manualmente pelo cabeçalho. Em outra conversa, escolha **Usar no chat** para revisar o contexto antes de enviar. |
+| **Captura rápida** | Pressione `Ctrl+Alt+N`, mesmo com o Robin na bandeja. Digite e pressione **Enter** para salvar ou **Esc** para cancelar. A tela inicial mostra quantas capturas estão pendentes. Use o cartão ou **Revisar capturas** em **Comandos** para abrir a lista. |
+| **Memória e núcleo** | Peça ao Robin para lembrar de algo e revise as notas e tarefas na aba **Memória**. Edite o campo **Nome** em **Núcleo** para personalizar a saudação da tela inicial. |
+| **Pontos de retomada** | Peça “Robin, guarda onde a gente parou” ou abra **Retomar um projeto** em **Comandos**. O cartão da tela inicial abre o ponto mais recente quando houver um salvo. Use **Usar no chat** para revisar o contexto antes de enviar. |
 | **Conferir mudanças** | Escolha uma pasta no chat e use **Acompanhar arquivos** em um ponto salvo. Mais tarde, escolha a mesma pasta e clique em **Conferir mudanças**. A comparação roda no PC. |
 | **Arquivos e pastas** | Use o clipe para anexar até quatro arquivos de texto (32 KB por arquivo e 64 KB no total). Use o ícone de pasta para permitir que o provedor consulte trechos em uma pasta selecionada, em modo somente leitura. |
 | **Atalhos** | `Ctrl+Alt+R` mostra ou esconde o Robin, `Ctrl+K` abre os comandos e `Ctrl+L` inicia uma conversa. O **X** esconde o Robin na bandeja. Use **Sair** no menu da bandeja para encerrar. |

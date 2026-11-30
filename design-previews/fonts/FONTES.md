@@ -12,4 +12,4 @@ Embutidas (base64) em cada `direcao-N.html`, para os previews abrirem offline co
 | 3 · Ninho | Atkinson Hyperlegible Next (peso) e itálico | `@fontsource-variable/atkinson-hyperlegible-next` | `atkinson-hyperlegible-next-latin-wght-{normal,italic}.woff2` | 34 + 38 KB |
 | 3 · Ninho | Atkinson Hyperlegible Mono (peso) | `@fontsource-variable/atkinson-hyperlegible-mono` | `atkinson-hyperlegible-mono-latin-wght-normal.woff2` | 18 KB |
 
-A direção escolhida foi a 1 (Brasa). As fontes dela estão em `ui/assets/fonts/` (origem no `ui/vendor/VERSIONS.md`); no app, a Martian Mono roda a 75% de largura (aqui, 87,5%) para alinhar com a Geist Mono, a reserva de símbolos.
+A direção Brasa foi a primeira aplicada no Robin. Estas amostras mantêm as fontes originais de cada direção. A combinação instalada no app está em [Bibliotecas locais](../../ui/vendor/VERSIONS.md).

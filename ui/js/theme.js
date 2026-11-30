@@ -67,7 +67,7 @@ export function setThemeChoice(value) {
   applyTheme();
 }
 
-/** Botão do cabeçalho e palette: o tema oposto ao da tela, como escolha manual. */
+/** Comando de alternância: o tema oposto ao da tela, como escolha manual. */
 export const toggleTheme = () => setThemeChoice(currentTheme() === "dark" ? "light" : "dark");
 
 /** Uma das PALETTES (Configurações e palette). */

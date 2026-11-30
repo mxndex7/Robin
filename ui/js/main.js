@@ -6,6 +6,7 @@ import { createChat } from "./chat.js";
 import { cloudNotice } from "./cloud.js";
 import { createComposer } from "./composer.js";
 import { createConversations } from "./conversations.js";
+import { greetingAt, nameFromCore } from "./home-greeting.js";
 import { playIntro } from "./intro.js";
 import { createMemoryList } from "./memory-list.js";
 import { createSettings } from "./modal.js";
@@ -15,11 +16,18 @@ import { createPalette } from "./palette.js";
 import { measureSmoothness } from "./perf.js";
 import { createResumePoints, resumeActionFor } from "./resume-points.js";
 import { createSidebar } from "./sidebar.js";
-import { PALETTES, initTheme, onThemeChange, setPalette, toggleTheme } from "./theme.js";
+import { PALETTES, initTheme, setPalette, toggleTheme } from "./theme.js";
 import { initTitlebar, setStatus } from "./titlebar.js";
 import { toast } from "./toast.js";
 
 const $ = (selector) => document.querySelector(selector);
+
+const DRAFT_PROMPTS = [
+  ["Revisar um diff", "file-diff", "Revise este diff e aponte riscos, regressões e o que falta testar:"],
+  ["Diagnosticar um erro", "bug", "Diagnostique este erro e aponte a causa raiz:"],
+  ["Planejar um commit", "commit", "Me ajude a dividir estas mudanças em commits atômicos, com mensagens claras:"],
+  ["Desenhar uma arquitetura", "network", "Desenhe a arquitetura para o seguinte requisito, com componentes, contratos e trade-offs:"],
+];
 
 function isTyping(target) {
   return target.closest("textarea, input, [contenteditable='true']");
@@ -99,23 +107,74 @@ async function init() {
 
   const emptyTitle = $("#empty-title");
   const emptySubtitle = $("#empty-subtitle");
-  const chatTitle = emptyTitle.textContent;
-  const chatSubtitle = emptySubtitle.textContent;
+  const homeActions = $("#home-actions");
+  const resumeButton = $("#home-resume");
+  const capturesButton = $("#home-captures");
+  const capturesLabel = $("#home-captures-label");
+  const capturesDescription = $("#home-captures-description");
+  const resumeLabel = $("#home-resume-label");
+  const resumeDescription = $("#home-resume-description");
   let exploring = false;
+  let currentState = state;
+  let greetingName = "";
+  let greetingVariant = Math.floor(Math.random() * 3);
+  let captureRead = 0;
+  let resumeRead = 0;
+  let latestProject = null;
 
-  function renderFirstUse({ has_key: connected }) {
+  function renderGreeting() {
+    const welcome = !currentState.has_key && !exploring;
+    const title = welcome ? "Boas-vindas ao Robin" : greetingAt(new Date().getHours(), greetingVariant, greetingName);
+    if (emptyTitle.textContent !== title) emptyTitle.textContent = title;
+  }
+
+  async function refreshHomeCaptures() {
+    if (homeActions.hidden || capturesButton.hidden) return;
+    const ticket = ++captureRead;
+    const result = await call("list_captures", false).catch(() => null);
+    if (ticket !== captureRead) return;
+    const count = result?.ok && Array.isArray(result.items) ? result.items.length : null;
+    const label = count === 1 ? "1 captura para revisar" : `${count} capturas para revisar`;
+    capturesLabel.textContent = count ? label : "Revisar capturas";
+    capturesDescription.textContent = count === 0 ? "Nenhuma captura pendente." : "Veja suas anotações pendentes.";
+  }
+
+  async function refreshHomeProject() {
+    if (homeActions.hidden || resumeButton.hidden) return;
+    const ticket = ++resumeRead;
+    const result = await call("list_resume_points").catch(() => null);
+    if (ticket !== resumeRead) return;
+    latestProject = result?.ok ? result.items[0] ?? null : null;
+    resumeLabel.textContent = latestProject ? `Continuar ${latestProject.project}` : "Retomar um projeto";
+    resumeDescription.textContent = latestProject ? "Ponto de retomada mais recente." : "Abra ou crie um ponto de retomada.";
+    resumeButton.title = latestProject?.project ?? "";
+  }
+
+  function renderHome({ has_key: connected, resume_points: canResume, capture_available: canCapture }) {
     const welcome = !connected && !exploring;
-    emptyTitle.textContent = welcome ? "Boas-vindas ao Robin" : chatTitle;
-    emptySubtitle.textContent = connected ? chatSubtitle : welcome
-      ? "Escolha um provedor para começar a conversar." : "Conecte um provedor quando quiser conversar.";
+    const capturesWereVisible = !homeActions.hidden && !capturesButton.hidden;
+    const resumeWasVisible = !homeActions.hidden && !resumeButton.hidden;
+    renderGreeting();
+    emptySubtitle.hidden = !welcome;
+    emptySubtitle.textContent = welcome ? "Escolha um provedor para começar a conversar." : "";
     $("#first-use").hidden = !welcome;
     $("#first-use-resume").hidden = connected || !exploring;
     $("#first-use-chatgpt").hidden = !settingsState.chatgpt_enabled;
-    $("#suggestions").hidden = !connected;
+    capturesButton.hidden = !canCapture;
+    resumeButton.hidden = !canResume;
+    homeActions.hidden = welcome || !(canCapture || canResume);
+    if (!capturesWereVisible) refreshHomeCaptures();
+    if (!resumeWasVisible) refreshHomeProject();
   }
 
   const memoryList = createMemoryList();
-  const sidebar = createSidebar({ onPanelChange: (name) => memoryList.setVisible(name === "memory") });
+  const sidebar = createSidebar({
+    onPanelChange: (name) => memoryList.setVisible(name === "memory"),
+    onCoreChanged: (content) => {
+      greetingName = nameFromCore(content);
+      renderGreeting();
+    },
+  });
   sidebar.setSyncEnabled(Boolean(settingsState.git_sync && settingsState.git_available));
   sidebar.setCloud(state.cloud);
 
@@ -136,7 +195,6 @@ async function init() {
   });
   const modelPicker = createModelPicker();
   let chat;
-  let currentState = state;
   function applyProvider(next) {
     if (!next) return;
     currentState = next;
@@ -144,7 +202,7 @@ async function init() {
     composer.setAttachmentContext(next.attachments?.context);
     composer.setFolder(next.project_folder, next.folder_picker);
     if (next.can_regenerate !== undefined) chat?.setCanRegenerate(next.can_regenerate);
-    renderFirstUse(next);
+    renderHome(next);
   }
   applyProvider(state);
   chat = createChat({ composer, onModelChanged: (model) => modelPicker.setCurrent(model), onProviderChanged: applyProvider });
@@ -153,14 +211,12 @@ async function init() {
     folder: () => currentState.project_folder,
     canDraft: () => currentState.has_key && chat.hasMessages && !chat.generating,
     onUse: (text) => composer.setText(text, { append: true }),
+    onChanged: refreshHomeProject,
   });
-  const resumeButton = $("#open-resume-points");
-  resumeButton.hidden = !state.resume_points;
-  resumeButton.addEventListener("click", () => resume.open());
+  resumeButton.addEventListener("click", () => resume.open("list", currentState.attachments?.context, latestProject?.id));
   const captures = createCaptures();
-  const capturesButton = $("#open-captures");
-  capturesButton.hidden = !state.capture_available;
   capturesButton.addEventListener("click", captures.open);
+  on("onCapturesChanged", refreshHomeCaptures);
   const settings = createSettings({
     onProviderChanged: applyProvider,
     onSyncChanged: (enabled) => sidebar.setSyncEnabled(enabled),
@@ -180,14 +236,15 @@ async function init() {
   on("onCloudStatus", applyCloud);
   on("onCloudNotice", ({ message, tone }) => toast(message, tone === "error" ? { tone: "error" } : { iconName: "alert" }));
 
-  const startNewConversation = wireConversations(chat, composer);
+  const beginConversation = wireConversations(chat, composer);
+  async function startNewConversation() {
+    greetingVariant += 1;
+    renderGreeting();
+    await beginConversation();
+  }
   $("#new-chat").addEventListener("click", startNewConversation);
   $("#header-new-chat").addEventListener("click", startNewConversation);
 
-  // Tema e paleta: o botão do cabeçalho troca o tema; as escolhas do .env valem na abertura.
-  const themeButton = $("#theme-toggle");
-  onThemeChange(({ theme }) => themeButton.setAttribute("aria-label", theme === "dark" ? "Usar o tema claro" : "Usar o tema escuro"));
-  themeButton.addEventListener("click", toggleTheme);
   initTheme({ theme: settingsState.theme, palette: settingsState.palette });
 
   const palette = createPalette([
@@ -196,9 +253,9 @@ async function init() {
     { label: "Alternar painel lateral", iconName: "panel-left", shortcut: "Ctrl B", keywords: "sidebar painel memória conversas", run: () => sidebar.toggle() },
     { label: "Ver conversas", iconName: "message", keywords: "lateral histórico antigas", run: () => sidebar.showPanel("conversations") },
     { label: "Ver memória", iconName: "save", keywords: "lateral guardado anotado lembrar tarefas", run: () => sidebar.showPanel("memory") },
-    { label: "Pontos de retomada", iconName: "rotate-ccw", keywords: "projeto continuar onde paramos", when: () => state.resume_points, run: () => resume.open() },
-    { label: "Anotar rápido", iconName: "pencil", keywords: "captura ideia lembrete", when: () => state.capture_available, run: captures.quickCapture },
-    { label: "Capturas rápidas", iconName: "pencil", keywords: "anotações rever revisar", when: () => state.capture_available, run: captures.open },
+    { label: "Retomar um projeto", iconName: "rotate-ccw", keywords: "pontos retomada continuar onde paramos", when: () => currentState.resume_points, run: () => resume.open() },
+    { label: "Anotar rápido", iconName: "pencil", keywords: "captura ideia lembrete", when: () => currentState.capture_available, run: captures.quickCapture },
+    { label: "Revisar capturas", iconName: "pencil", keywords: "capturas rápidas anotações rever pendências", when: () => currentState.capture_available, run: captures.open },
     { label: "Editar núcleo", iconName: "pencil", keywords: "lateral memory.md núcleo editar", run: () => sidebar.showPanel("core") },
     // Só depois de uma carga bem-sucedida: salvar um editor vazio apagaria o memory.md.
     { label: "Salvar memória", iconName: "save", shortcut: "Ctrl S", keywords: "memory.md", when: () => sidebar.canSave, run: () => sidebar.save() },
@@ -213,6 +270,12 @@ async function init() {
     { label: "Focar no composer", iconName: "message", shortcut: "/", keywords: "mensagem escrever", run: () => composer.focus() },
     { label: "Parar geração", iconName: "stop", shortcut: "Esc", when: () => chat.generating, run: () => chat.stop() },
     { label: "Regenerar última resposta", iconName: "refresh", when: () => chat.canRegenerate, run: () => chat.regenerate() },
+    ...DRAFT_PROMPTS.map(([label, iconName, prompt]) => ({
+      label,
+      iconName,
+      when: () => currentState.has_key,
+      run: () => composer.setText(`${prompt}\n\n`, { append: true }),
+    })),
     {
       label: "Medir fluidez (debug)",
       iconName: "cpu",
@@ -222,20 +285,17 @@ async function init() {
     },
   ]);
 
-  for (const suggestion of document.querySelectorAll(".suggestion")) {
-    suggestion.addEventListener("click", () => composer.setText(suggestion.dataset.prompt));
-  }
   $("#first-use-chatgpt").addEventListener("click", () => settings.open("chatgpt"));
   $("#first-use-gemini").addEventListener("click", () => settings.open("gemini"));
   $("#first-use-skip").addEventListener("click", () => {
     exploring = true;
-    renderFirstUse(currentState);
+    renderHome(currentState);
     $("#first-use-resume").focus();
     if (currentState.capture_available) captures.open();
   });
   $("#first-use-resume").addEventListener("click", () => {
     exploring = false;
-    renderFirstUse(currentState);
+    renderHome(currentState);
     $("#first-use button:not([hidden])").focus();
   });
   $("#open-settings").addEventListener("click", () => settings.open());
@@ -243,8 +303,11 @@ async function init() {
   window.addEventListener("robin:configure", () => settings.open());
   // Atalho global, bandeja ou segunda execução trouxeram a janela: pronto para digitar.
   on("onSummon", () => {
+    renderGreeting();
     if (!hasOpenLayer()) composer.focus();
   });
+  window.addEventListener("focus", renderGreeting);
+  setInterval(renderGreeting, 60_000);
 
   // Atalhos. O Esc de camadas abertas (popover, modal, palette, confirmação) é tratado antes,
   // em overlay.js; aqui ele só para a geração.

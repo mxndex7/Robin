@@ -1,8 +1,8 @@
 // Coreografia de abertura e volta do estado vazio depois de limpar a conversa.
 //   1. Fundo e estrutura aparecem em fade.
 //   2. O R entra em duas partes: o traço da esquerda (em brasa) sobe pela própria inclinação e, logo
-//      depois, o corpo chega da esquerda (fade + translate).
-//   3. Cabeçalho, título, sugestões e composer sobem em sequência (fade + --rise).
+//      depois, o corpo chega da esquerda.
+//   3. Cabeçalho, título, composer e ações da tela inicial sobem em sequência (fade + --rise).
 // Durações e curvas vêm dos tokens de movimento (overlay.js: motion). Com movimento reduzido: só fades.
 
 import { motion, prefersReducedMotion } from "./overlay.js";
@@ -51,9 +51,7 @@ function rise(elements, startDelay) {
 function emptyStateParts() {
   const empty = document.getElementById("empty-state");
   return [
-    empty.querySelector(".empty__title"),
-    empty.querySelector(".empty__subtitle"),
-    ...empty.querySelectorAll(".first-use:not([hidden]), .suggestions:not([hidden]) .suggestion"),
+    ...empty.querySelectorAll(".empty__title, .empty__subtitle:not([hidden]), .first-use:not([hidden]), #composer, .home-actions:not([hidden]) .home-action:not([hidden])"),
   ];
 }
 
@@ -69,9 +67,7 @@ export function playIntro() {
   rise(
     [
       document.querySelector(".chat-header"),
-      ...(emptyVisible ? emptyStateParts() : []),
-      document.getElementById("composer"),
-      document.querySelector(".composer-caption"),
+      ...(emptyVisible ? emptyStateParts() : [document.getElementById("composer")]),
     ],
     4 * stagger,
   );

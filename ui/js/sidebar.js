@@ -19,8 +19,7 @@ import { toast } from "./toast.js";
 const flipTargets = () => [
   ...document.querySelectorAll(".chat-header > *"),
   document.querySelector(".conversation__inner"),
-  document.getElementById("composer"),
-  document.querySelector(".composer-caption"),
+  document.querySelector("#chat-composer-slot .composer"),
   document.getElementById("scroll-bottom"),
   document.getElementById("toasts"),
 ];
@@ -112,7 +111,7 @@ function wireResizer(app, resizer) {
 }
 
 /** onPanelChange(nome): a aba visível mudou (a lista da Memória recarrega quando aparece). */
-export function createSidebar({ onPanelChange } = {}) {
+export function createSidebar({ onPanelChange, onCoreChanged } = {}) {
   const app = document.getElementById("app");
   const toggleButton = document.getElementById("sidebar-toggle");
   const input = document.getElementById("memory-input");
@@ -288,6 +287,7 @@ export function createSidebar({ onPanelChange } = {}) {
     }
 
     savedContent = content;
+    onCoreChanged?.(savedContent);
     updateDirty();
     setSaveState(result.sync === "pending" ? "warn" : "saved");
     if (result.sync === "git") return; // o resultado do Git chega por onMemoryStatus (um único toast)
@@ -358,6 +358,7 @@ export function createSidebar({ onPanelChange } = {}) {
     }
     savedContent = result.content;
     input.value = result.content;
+    onCoreChanged?.(savedContent);
     setLoaded();
     cancelConfirmEmpty();
     updateDirty();
