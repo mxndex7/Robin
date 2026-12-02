@@ -209,8 +209,9 @@ class Desktop:
         return {"ok": True}
 
     def _apply_autostart_default(self) -> None:
-        """Primeira execução do exe: liga. Depois, só corrige o caminho se o exe mudou de pasta.
-        Uma cópia de teste (ROBIN_DATA_DIR) ou a simulação nunca mexem no registro sozinhas."""
+        """Primeira execução do exe: só registra a escolha atual (desligado, salvo entrada já existente
+        para este exe); nunca liga sozinho. Depois, só corrige o caminho se o usuário ligou e o exe
+        mudou de pasta. Uma cópia de teste (ROBIN_DATA_DIR) ou a simulação nunca mexem no registro."""
         if not self.autostart_available or config.MOCK or config.DATA_DIR_OVERRIDDEN:
             return
         choice = read_env().get(ENV_AUTOSTART, "").strip()
@@ -218,7 +219,8 @@ class Desktop:
             applied = startup.apply_default(config.EXE_FILE, choice)
             if applied != choice:
                 write_env(ENV_AUTOSTART, applied)
-                logger.info("Iniciar com o Windows ligado na primeira execução do exe.")
+                logger.info("Iniciar com o Windows na primeira execução do exe: %s (sem alterar o registro).",
+                            "ligado" if applied == "1" else "desligado")
         except OSError:
             logger.warning("Não foi possível aplicar o padrão de iniciar com o Windows", exc_info=True)
 

@@ -54,12 +54,13 @@ def remove_for_exe(exe: Path, key_path: str = RUN_KEY) -> None:
 
 def apply_default(exe: Path, choice: str, key_path: str = RUN_KEY) -> str:
     """Na abertura do exe. choice é o ROBIN_AUTOSTART do .env ("" na primeira execução, "1" ou "0").
-    - primeira execução: liga e devolve "1" (para gravar no .env);
+    - primeira execução: não mexe no registro; devolve "1" se já existe uma entrada para este exe
+      (instalação anterior sem a escolha no .env) e "0" caso contrário (para gravar no .env).
+      Ligar é sempre uma escolha explícita (Configurações ou bandeja);
     - ligado, mas o valor aponta para outro caminho (o exe mudou de pasta): corrige o caminho;
     - desligado: não mexe."""
     if not choice:
-        set_enabled(exe, True, key_path)
-        return "1"
+        return "1" if is_enabled(exe, key_path) else "0"
     if choice == "1" and registered(key_path) is not None and not is_enabled(exe, key_path):
         set_enabled(exe, True, key_path)
     return choice

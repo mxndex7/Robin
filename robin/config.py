@@ -34,6 +34,8 @@ DATA_DIR_OVERRIDDEN = bool(os.getenv("ROBIN_DATA_DIR", "").strip())
 DATA_ROOT = Path(os.getenv("ROBIN_DATA_DIR", "").strip() or Path(os.getenv("APPDATA") or Path.home()) / "Robin").resolve()
 DATA_DIR = DATA_ROOT
 ENV_FILE = DATA_DIR / ".env"
+# Chaves do Gemini e do Supabase, cifradas pelo DPAPI do usuário do Windows (credentials.py).
+CREDENTIALS_FILE = DATA_DIR / "credenciais.bin"
 MEMORY_FILE = DATA_DIR / "memory.md"
 # Cérebro (brain.py): itens que o próprio Robin grava e busca pelas ferramentas. Com o Supabase,
 # é a cópia local e o backup; sync.json guarda a fila de pendências e a marca da migração.
@@ -61,7 +63,7 @@ LOG_FILE = WEBVIEW_DATA_DIR / "robin.log"
 HTTP_PORT = 47822
 
 # Chaves do .env
-ENV_API_KEY = "GEMINI_API_KEY"
+ENV_API_KEY = "GEMINI_API_KEY"  # nome da chave no credenciais.bin (no .env só antes da migração)
 ENV_MODEL = "GEMINI_MODEL"
 ENV_GIT_SYNC = "ROBIN_GIT_SYNC"
 ENV_HOTKEY = "ROBIN_HOTKEY"  # atalho global (padrão Ctrl+Alt+R)
@@ -260,6 +262,7 @@ FRAME_MODE = "native" if _flag("ROBIN_FRAME").lower() == "native" else "custom"
 if MOCK:
     DATA_DIR = DATA_ROOT / "mock"
     ENV_FILE = DATA_DIR / ".env"
+    CREDENTIALS_FILE = DATA_DIR / "credenciais.bin"
     MEMORY_FILE = DATA_DIR / "memory.md"
     BRAIN_FILE = DATA_DIR / "brain.json"
     SYNC_FILE = DATA_DIR / "sync.json"

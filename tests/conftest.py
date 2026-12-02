@@ -117,6 +117,7 @@ def files(tmp_path, monkeypatch):
     memory_file = data_dir / "memory.md"
     memory_file.write_text("# Memória de teste\n", encoding="utf-8")
     monkeypatch.setattr(config, "ENV_FILE", env_file)
+    monkeypatch.setattr(config, "CREDENTIALS_FILE", data_dir / "credenciais.bin")
     monkeypatch.setattr(memory_store, "MEMORY_FILE", memory_file)
     monkeypatch.setattr(memory_store, "DATA_DIR", data_dir)
     monkeypatch.setattr(api_module, "DATA_DIR", data_dir)
@@ -127,7 +128,7 @@ def files(tmp_path, monkeypatch):
     cloud = FakeSupabase()
     monkeypatch.setattr(api_module, "cloud_transport", cloud.transport)
     monkeypatch.setattr(mock, "_embed_fail_until", 0.0)
-    return SimpleNamespace(dir=data_dir, env=env_file, memory=memory_file, brain=data_dir / "brain.json",
+    return SimpleNamespace(dir=data_dir, env=env_file, credentials=data_dir / "credenciais.bin", memory=memory_file, brain=data_dir / "brain.json",
                            sync=data_dir / "sync.json", conversations=data_dir / "conversas", cloud=cloud)
 
 

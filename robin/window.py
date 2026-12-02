@@ -18,6 +18,7 @@ import logging
 import time
 from ctypes import wintypes
 from typing import Any
+from urllib.parse import urlsplit
 
 from .config import PALETTES, WINDOW_COLORS
 
@@ -417,3 +418,68 @@ def set_clipboard_text(text: str) -> bool:
         return True
     finally:
         _user32.CloseClipboard()
+
+
+# ---------- navegação ----------
+
+
+def app_origin(port: int) -> str:
+    """Origem da interface servida pelo servidor local do pywebview (sempre em 127.0.0.1)."""
+    return f"http://127.0.0.1:{port}"
+
+
+def is_app_navigation(url: str, origin: str) -> bool:
+    """A janela principal só pode navegar dentro da própria interface. O pywebview injeta a ponte
+    Python (window.pywebview.api) em qualquer página carregada nela, então uma origem externa
+    (link, formulário ou redirecionamento vindo de conteúdo não confiável) teria acesso à API."""
+    url = (url or "").strip()
+    if url == "about:blank":
+        return True
+    try:
+        target, app = urlsplit(url), urlsplit(origin)
+        return (target.scheme == app.scheme and target.hostname == app.hostname
+                and target.port == app.port and not target.username and not target.password)
+    except ValueError:  # porta inválida e afins
+        return False
+
+
+def _where(url: str) -> str:
+    """Só o esquema e o host, para o log: a URL pode carregar dados no caminho ou na consulta."""
+    try:
+        parts = urlsplit(url)
+        return f"{parts.scheme}://{parts.hostname or ''}"
+    except ValueError:
+        return "?"
+
+
+def guard_navigation(window: Any, origin: str) -> None:
+    """Cancela, no WebView2, navegações de topo para fora da interface (evento before_show). Links
+    externos continuam abrindo no navegador do sistema pelo open_external."""
+
+    def on_navigation_starting(_sender, args) -> None:
+        try:
+            url = str(args.Uri)
+            if not is_app_navigation(url, origin):
+                args.Cancel = True
+                logger.warning("Navegação bloqueada para fora da interface: %s", _where(url))
+        except Exception:  # noqa: BLE001 - na dúvida, bloqueia (exceção solta vira diálogo do .NET)
+            args.Cancel = True
+            logger.warning("Navegação bloqueada: não foi possível conferir o destino", exc_info=True)
+
+    window.native.webview.NavigationStarting += on_navigation_starting
+
+
+def install_bridge(window: Any, api: Any, origin: str) -> bool:
+    """Instala a guarda de navegação e só então liga a API Python à janela (evento before_show, antes
+    da primeira navegação). A janela é criada com js_api=None: se a guarda falhar, a ponte nunca existe e
+    quem chamou fecha a janela. False em caso de falha (com o erro no log).
+
+    O pywebview 6.2.1 lê window._js_api ao injetar a ponte em cada documento (util.inject_pywebview) e
+    ao atender cada chamada (util.js_bridge_call); tests/test_superficie_local.py confere esse contrato."""
+    try:
+        guard_navigation(window, origin)
+    except Exception:  # noqa: BLE001 - qualquer falha deixa a janela sem a API
+        logger.exception("A guarda de navegação não foi instalada: a janela fecha sem a API do Robin")
+        return False
+    window._js_api = api
+    return True

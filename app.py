@@ -5,6 +5,7 @@ import logging.handlers
 import os
 import socket
 import sys
+import threading
 import time
 
 import bottle
@@ -13,6 +14,7 @@ import webview
 from robin import config, datadir, startup
 from robin.api import RobinAPI
 from robin.backup import BackupError, RecoveryError, apply_pending
+from robin.credentials import read_supabase
 from robin.build import current_build, running_build, same_build, write_instance_file
 from robin.desktop import Desktop
 from robin.instance import (
@@ -24,7 +26,7 @@ from robin.instance import (
     running_pid,
 )
 from robin.notice import tray_notice
-from robin.window import WindowFrame, set_app_user_model_id
+from robin.window import WindowFrame, app_origin, install_bridge, set_app_user_model_id
 
 logger = logging.getLogger("robin.app")
 
@@ -146,12 +148,7 @@ def main() -> None:
     logger.info("Robin %s aberto (%s), pid %d", config.APP_VERSION, mine["label"], os.getpid())
     datadir.prepare()
     try:
-        env = config.read_env()
-        backup_result = apply_pending(
-            config.DATA_DIR,
-            cloud_connected=bool(env.get(config.ENV_SUPABASE_URL, "").strip()
-                                 and env.get(config.ENV_SUPABASE_KEY, "").strip()),
-        )
+        backup_result = apply_pending(config.DATA_DIR, cloud_connected=all(read_supabase()))
     except (BackupError, RecoveryError, OSError):
         logger.exception("A restauração aguarda recuperação. Os dados não serão carregados.")
         tray_notice("Não foi possível recuperar a restauração. Confira a pasta de dados e reabra o Robin.",
@@ -165,10 +162,11 @@ def main() -> None:
     # Fundo e moldura já no tema e na paleta da interface: a janela não pisca com outras cores.
     theme = config.resolve_theme(config.theme_preference())
     palette = config.palette_preference()
+    port = _http_port()
     window = webview.create_window(
         config.APP_NAME,
         url=str(config.UI_DIR / "index.html"),
-        js_api=api,
+        js_api=None,  # a API só é ligada depois da guarda de navegação (install_bridge, no before_show)
         width=1200,
         height=800,
         min_size=(900, 600),
@@ -178,8 +176,16 @@ def main() -> None:
         hidden=config.START_HIDDEN,  # escondida, mas com o WebView já carregado para o atalho
     )
 
+    unsafe = threading.Event()
+
     def before_show(window):
         # Roda na thread da interface, antes do primeiro Show(): a barra nativa nunca aparece.
+        # A janela nunca sai da interface; sem a guarda instalada, a API nem é ligada e a janela fecha
+        # (o pywebview engole exceções deste evento e mostraria a janela mesmo assim).
+        if not install_bridge(window, api, app_origin(port)):
+            unsafe.set()
+            threading.Thread(target=window.destroy, daemon=True).start()  # espera a interface
+            return
         frame = WindowFrame(window, config.FRAME_MODE, theme, palette)
         frame.install()
         desktop = Desktop(window, frame, api._emit, key, on_summon=api._on_summon, save_capture=api.save_capture)
@@ -194,12 +200,15 @@ def main() -> None:
     webview.start(
         gui="edgechromium",
         http_server=True,
-        http_port=_http_port(),
+        http_port=port,
         private_mode=False,
         storage_path=str(config.WEBVIEW_DATA_DIR),
         debug=config.DEBUG,
         icon=str(config.ICON_FILE),  # Form.Icon: barra de tarefas e Alt+Tab, no exe e no código-fonte
     )
+    if unsafe.is_set():
+        tray_notice("O Robin não conseguiu abrir com segurança e foi fechado. Detalhes no robin.log.",
+                    config.ICON_FILE)
 
 
 if __name__ == "__main__":

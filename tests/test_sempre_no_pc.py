@@ -91,8 +91,14 @@ def run_key():
 def test_chave_run(run_key):
     exe = Path(r"C:\Apps\Robin\Robin.exe")
     assert startup.registered(run_key) is None
-    assert startup.apply_default(exe, "", run_key) == "1"  # primeira execução do exe liga
+    assert startup.apply_default(exe, "", run_key) == "0"  # primeira execução: não liga sozinho
+    assert startup.registered(run_key) is None
+
+    startup.set_enabled(exe, True, run_key)  # escolha explícita do usuário
     assert startup.registered(run_key) == r'"C:\Apps\Robin\Robin.exe" --hidden'
+    assert startup.is_enabled(exe, run_key)
+    # .env sem a escolha, mas com a entrada deste exe (instalação anterior): preserva, sem regravar.
+    assert startup.apply_default(exe, "", run_key) == "1"
     assert startup.is_enabled(exe, run_key)
 
     moved = Path(r"C:\Outro\Robin\Robin.exe")
@@ -298,7 +304,9 @@ def test_api_x_esconde_e_configuracoes_trazem_o_desktop(robin_api, desktop):
     assert robin.set_settings({"autostart": True})["code"] == "no_autostart"
 
 
-def test_exe_liga_iniciar_com_o_windows_so_na_primeira_vez(files, desktop, run_key, monkeypatch):
+@pytest.fixture
+def exe_run_key(run_key, monkeypatch):
+    """Simula o Robin.exe com a subchave temporária no lugar da Run."""
     from robin import config
 
     exe = Path(r"C:\Apps\Robin\Robin.exe")
@@ -306,20 +314,62 @@ def test_exe_liga_iniciar_com_o_windows_so_na_primeira_vez(files, desktop, run_k
     monkeypatch.setattr(config, "MOCK", False)
     monkeypatch.setattr(config, "DATA_DIR_OVERRIDDEN", False)
     for function in (startup.registered, startup.is_enabled, startup.set_enabled, startup.apply_default):
-        monkeypatch.setattr(function, "__defaults__", (run_key,))  # a subchave temporária no lugar da Run
+        monkeypatch.setattr(function, "__defaults__", (run_key,))
+    return exe
 
+
+def test_primeira_execucao_do_exe_nao_liga_iniciar_com_o_windows(files, desktop, run_key, exe_run_key):
     first = desktop()
     first.desktop._apply_autostart_default()
+    assert startup.registered(run_key) is None  # o registro não é tocado
+    assert "ROBIN_AUTOSTART=0" in files.env.read_text(encoding="utf-8")
+    assert first.desktop.settings()["autostart"] is False
+
+    desktop().desktop._apply_autostart_default()  # próxima abertura: continua desligado
+    assert startup.registered(run_key) is None
+
+
+def test_ligar_e_desligar_pela_escolha_do_usuario(files, desktop, run_key, exe_run_key):
+    item = desktop()
+    item.desktop._apply_autostart_default()
+
+    assert item.desktop.set_autostart(True) == {"ok": True}
     assert startup.registered(run_key) == r'"C:\Apps\Robin\Robin.exe" --hidden'
     assert "ROBIN_AUTOSTART=1" in files.env.read_text(encoding="utf-8")
-    assert first.desktop.settings()["autostart"] is True
+    desktop().desktop._apply_autostart_default()  # próxima abertura: a escolha fica
+    assert desktop().desktop.settings()["autostart"] is True
 
-    assert first.desktop.set_autostart(False) == {"ok": True}
+    assert item.desktop.set_autostart(False) == {"ok": True}
     assert startup.registered(run_key) is None
-    desktop().desktop._apply_autostart_default()  # próxima abertura: a escolha do usuário fica
+    assert "ROBIN_AUTOSTART=0" in files.env.read_text(encoding="utf-8")
+    desktop().desktop._apply_autostart_default()  # desligado pelo usuário: não religa
     assert startup.registered(run_key) is None
 
-    monkeypatch.setattr(config, "DATA_DIR_OVERRIDDEN", True)  # cópia de teste: nunca registra sozinha
+
+def test_preferencia_existente_e_preservada(files, desktop, run_key, exe_run_key):
+    # Instalação existente que já tinha ligado, com o exe em outra pasta: só o caminho é corrigido.
+    startup.set_enabled(Path(r"C:\Antigo\Robin.exe"), True, run_key)
+    files.env.write_text("ROBIN_AUTOSTART=1\n", encoding="utf-8")
+    desktop().desktop._apply_autostart_default()
+    assert startup.is_enabled(exe_run_key, run_key)
+
+    # Entrada deste exe sem a escolha no .env (instalação anterior): continua ligada, sem regravar.
     files.env.write_text("", encoding="utf-8")
     desktop().desktop._apply_autostart_default()
+    assert startup.is_enabled(exe_run_key, run_key)
+    assert "ROBIN_AUTOSTART=1" in files.env.read_text(encoding="utf-8")
+
+    # Escolha "0" com entrada de outro programa/caminho: nada é alterado.
+    startup.set_enabled(Path(r"C:\Antigo\Robin.exe"), True, run_key)
+    files.env.write_text("ROBIN_AUTOSTART=0\n", encoding="utf-8")
+    desktop().desktop._apply_autostart_default()
+    assert startup.registered(run_key) == r'"C:\Antigo\Robin.exe" --hidden'
+
+
+def test_copia_de_teste_nunca_mexe_no_registro(files, desktop, run_key, exe_run_key, monkeypatch):
+    from robin import config
+
+    monkeypatch.setattr(config, "DATA_DIR_OVERRIDDEN", True)
+    desktop().desktop._apply_autostart_default()
     assert startup.registered(run_key) is None
+    assert not files.env.exists() or "ROBIN_AUTOSTART" not in files.env.read_text(encoding="utf-8")

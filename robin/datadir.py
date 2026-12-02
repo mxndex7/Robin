@@ -18,7 +18,8 @@ logger = logging.getLogger("robin.datadir")
 GITIGNORE_LINES = (".env", "mock/", "brain.json", "brain.*.json", ".brain-*.tmp", "sync.json", ".sync-*.tmp",
                    "instancia.json", "conversas/", "sync-conversas.json", "chatgpt-session.bin", ".chatgpt-*.tmp",
                    "retomadas.json", ".retomadas-*.tmp", "capturas.json", ".capturas-*.tmp",
-                   ".robin-backups/", "*.robin-backup.zip", ".robin-backup-*.tmp")
+                   ".robin-backups/", "*.robin-backup.zip", ".robin-backup-*.tmp",
+                   "credenciais.bin", "credenciais.ilegivel-*.bin", ".credenciais-*.tmp")
 GITIGNORE = "".join(f"{line}\n" for line in GITIGNORE_LINES)
 
 

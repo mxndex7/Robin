@@ -32,8 +32,6 @@ from .config import (
     ENV_GIT_SYNC,
     ENV_MODEL,
     ENV_RPM,
-    ENV_SUPABASE_KEY,
-    ENV_SUPABASE_URL,
     ENV_PALETTE,
     ENV_THEME,
     MAX_REOPEN_HISTORY_CHARS,
@@ -62,6 +60,8 @@ from .chatgpt_auth import ChatGPTAccount, ChatGPTAuthError, SESSION_FILE
 from .conversations import (ConversationContext, ConversationRecorder, ConversationStore,
                             conversation_identity, history_for_session)
 from .conversations_cloud import ConversationCloud
+from .credentials import (CredentialError, check_credentials, migrate_env, read_secret, read_supabase,
+                          write_secret, write_supabase)
 from .gemini import GeminiError, GeminiService, validate_api_key
 from .hotkey import DEFAULT_CAPTURE_HOTKEY, DEFAULT_HOTKEY
 from .memory import git_available, memory_is_blank, read_memory, sync_git, write_memory
@@ -98,13 +98,15 @@ def cloud_transport():
 
 class RobinAPI:
     def __init__(self, backup_result: dict | None = None):
+        # Chaves antigas do .env vão para o armazenamento protegido antes de qualquer leitura.
+        self._credentials_warning = _prepare_credentials()
         env = read_env()
         self._window: Any = None
         self._events: queue.Queue = queue.Queue()
         threading.Thread(target=self._deliver_events, name="robin-eventos", daemon=True).start()
         self._frame: Optional[WindowFrame] = None
         self._desktop: Any = None  # Desktop (desktop.py): atalho, bandeja, iniciar com o Windows
-        self._api_key = env.get(ENV_API_KEY, "").strip()
+        self._api_key = read_secret(ENV_API_KEY)
         self._build = current_build()  # origem e build (rodapé das Configurações)
         self._gen_ids = itertools.count(1)
         self._mock = MOCK
@@ -128,7 +130,10 @@ class RobinAPI:
         # cópia local e o backup do SupabaseStore.
         self._local = LocalStore(BRAIN_FILE)
         self._cloud: Optional[SupabaseStore] = None
-        self._supabase_key = env.get(ENV_SUPABASE_KEY, "").strip()
+        # Par URL + chave do Supabase: lido junto, do mesmo lugar, e só trocado depois de persistido.
+        url, self._supabase_key = read_supabase()
+        self._supabase_url = normalize_url(url)
+        self._cloud_config_lock = threading.RLock()  # conectar e desconectar, um de cada vez
         self._sync_lock = threading.Lock()
         self._last_pull = 0.0
         self._retry_timer: Optional[threading.Timer] = None
@@ -149,9 +154,8 @@ class RobinAPI:
             manage_embeddings=self._default_provider() == "gemini",
         )
         self._select_provider(self._default_provider())
-        url = env.get(ENV_SUPABASE_URL, "").strip()
-        if url and self._supabase_key:
-            self._connect(url, self._supabase_key)
+        if self._supabase_url and self._supabase_key:
+            self._connect(self._supabase_url, self._supabase_key)
         else:
             self._cleanup_local()
 
@@ -434,39 +438,54 @@ class RobinAPI:
         return _memory_md()
 
     def set_supabase(self, url: str, key: str = "") -> dict:
-        """Valida (tabela e RPC) e grava ROBIN_SUPABASE_URL/KEY. Chave vazia reaproveita a salva."""
+        """Valida (tabela e RPC) e grava o par URL + chave do Supabase como uma unidade (credenciais.bin).
+        Chave vazia reaproveita a salva só para a mesma URL: a chave nunca é enviada a outro endereço sem
+        ser digitada de novo. A conexão em memória só muda depois de o par novo estar gravado."""
         url = normalize_url(url)
-        key = (key or "").strip() or self._supabase_key
+        key = (key or "").strip()
         if not url.startswith("https://") and not self._mock:
             return _error("invalid_url", "Use a URL do projeto: https://<projeto>.supabase.co")
-        if not key:
-            return _error("empty", "Informe a chave secreta do Supabase.")
-        if self._service.is_generating:
-            return _error("busy", "Pare a geração antes de trocar a nuvem.")
-        client = SupabaseClient(url, key, transport=cloud_transport())
-        try:
-            client.check()
-        except CloudError as error:
-            client.close()
-            logger.warning("Supabase recusado ao configurar: %s. %s", error, error.message)
-            return _error(error.kind, error.message)
-        client.close()
-        write_env(ENV_SUPABASE_URL, url)
-        write_env(ENV_SUPABASE_KEY, key)
-        self._supabase_key = key
-        self._close_cloud()
-        self._connect(url, key)
-        return {"ok": True, **self.get_settings()}
+        with self._cloud_config_lock:
+            if not key and self._supabase_key:
+                if url != self._supabase_url:
+                    return _error("empty", "Informe a chave secreta do Supabase para usar outro projeto.")
+                key = self._supabase_key
+            if not key:
+                return _error("empty", "Informe a chave secreta do Supabase.")
+            if self._service.is_generating:
+                return _error("busy", "Pare a geração antes de trocar a nuvem.")
+            client = SupabaseClient(url, key, transport=cloud_transport())
+            try:
+                client.check()
+            except CloudError as error:
+                logger.warning("Supabase recusado ao configurar: %s. %s", error, error.message)
+                return _error(error.kind, error.message)
+            finally:
+                client.close()
+            try:
+                write_supabase(url, key)
+            except CredentialError as error:
+                logger.warning("Supabase: %s", error)
+                return _error("credentials", str(error))
+            self._credentials_warning = ""
+            self._close_cloud()
+            self._supabase_url, self._supabase_key = url, key
+            self._connect(url, key)
+            return {"ok": True, **self.get_settings()}
 
     def disconnect_supabase(self) -> dict:
         """Volta a usar só o brain.json e o memory.md. A cópia local e a fila (sync.json) ficam."""
-        if self._service.is_generating:
-            return _error("busy", "Pare a geração antes de desconectar a nuvem.")
-        write_env(ENV_SUPABASE_URL, "")
-        write_env(ENV_SUPABASE_KEY, "")
-        self._supabase_key = ""
-        self._close_cloud()
-        self._set_chat_store(self._local)
+        with self._cloud_config_lock:
+            if self._service.is_generating:
+                return _error("busy", "Pare a geração antes de desconectar a nuvem.")
+            try:
+                write_supabase("", "")  # o par vazio é gravado como unidade, como qualquer outro
+            except CredentialError as error:
+                logger.warning("Supabase: %s", error)
+                return _error("credentials", str(error))
+            self._close_cloud()
+            self._supabase_url, self._supabase_key = "", ""
+            self._set_chat_store(self._local)
         self._emit("onMemoryChanged", {})
         return {"ok": True, **self.get_settings()}
 
@@ -928,7 +947,12 @@ class RobinAPI:
             error = None if self._mock else validate_api_key(key)  # a simulação não acessa a rede
             if error:
                 return _error(error.code, error.message)
-            write_env(ENV_API_KEY, key)
+            try:
+                write_secret(ENV_API_KEY, key)
+            except CredentialError as error:
+                logger.warning("API Key do Gemini: %s", error)
+                return _error("credentials", str(error))
+            self._credentials_warning = ""
             changed = self._api_key != key
             self._api_key = key
             self._gemini.configure(key)
@@ -1014,8 +1038,9 @@ class RobinAPI:
             "chatgpt": self._chatgpt_account.status(),
             "preferred_provider": self._preferred_provider,
             "data_dir": str(DATA_DIR),
-            "supabase_url": env.get(ENV_SUPABASE_URL, "").strip(),
+            "supabase_url": self._supabase_url,
             "supabase_key_hint": _key_hint(self._supabase_key),
+            "credentials_warning": self._credentials_warning,
             "cloud": self._cloud_status(),
             "build": self._build,
             "theme": theme_preference(),
@@ -1205,6 +1230,21 @@ class RobinAPI:
             return _error("invalid_url", "Link não suportado.")
         webbrowser.open(url)
         return {"ok": True}
+
+
+def _prepare_credentials() -> str:
+    """Migra as chaves do .env e confere o arquivo protegido. Devolve o aviso para as Configurações
+    (vazio se tudo certo); falha nunca impede a abertura: as chaves seguem valendo do .env."""
+    try:
+        migrate_env()
+        check_credentials()
+    except CredentialError as error:
+        logger.warning("Credenciais: %s", error)
+        return str(error)
+    except OSError:
+        logger.warning("Credenciais: não foi possível ler o .env", exc_info=True)
+        return "Não foi possível ler as configurações das chaves."
+    return ""
 
 
 def _rate_limit(env: dict) -> Optional[int]:

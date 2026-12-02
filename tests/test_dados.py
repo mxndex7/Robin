@@ -113,6 +113,7 @@ def test_ensure_cria_a_pasta_com_gitignore_sem_sobrescrever(tmp_path):
         ".env", "mock/", "brain.json", "brain.*.json", ".brain-*.tmp", "sync.json", ".sync-*.tmp", "instancia.json",
         "conversas/", "sync-conversas.json", "chatgpt-session.bin", ".chatgpt-*.tmp", "retomadas.json", ".retomadas-*.tmp",
         "capturas.json", ".capturas-*.tmp", ".robin-backups/", "*.robin-backup.zip", ".robin-backup-*.tmp",
+        "credenciais.bin", "credenciais.ilegivel-*.bin", ".credenciais-*.tmp",
     ]
 
     # Um .gitignore antigo mantém as linhas do usuário e ganha só as que faltam (o cérebro, as conversas).
@@ -124,6 +125,7 @@ def test_ensure_cria_a_pasta_com_gitignore_sem_sobrescrever(tmp_path):
         "retomadas.json\n.retomadas-*.tmp\n"
         "capturas.json\n.capturas-*.tmp\n"
         ".robin-backups/\n*.robin-backup.zip\n.robin-backup-*.tmp\n"
+        "credenciais.bin\ncredenciais.ilegivel-*.bin\n.credenciais-*.tmp\n"
     )
     datadir.ensure(target)  # nada muda na segunda vez
     assert (target / ".gitignore").read_text(encoding="utf-8").count("brain.json") == 1
@@ -136,7 +138,8 @@ def test_dados_privados_ficam_fora_do_git_da_pasta_de_dados(tmp_path):
     (target / ".robin-backups").mkdir()
     names = ("brain.json", "memory.md", "brain.corrompido-20261030-120000.json", ".brain-abc.tmp",
              "conversas/a.json", "retomadas.json", ".retomadas-abc.tmp", "capturas.json", ".capturas-abc.tmp",
-             ".robin-backups/pendente.zip", "dados.robin-backup.zip", ".robin-backup-abc.tmp")
+             ".robin-backups/pendente.zip", "dados.robin-backup.zip", ".robin-backup-abc.tmp",
+             "credenciais.bin", "credenciais.ilegivel-20261201-120000.bin", ".credenciais-abc.tmp")
     for name in names:
         (target / name).write_text("{}", encoding="utf-8")
     subprocess.run(["git", "init", "-q"], cwd=target, check=True)
@@ -201,17 +204,22 @@ model = api.set_model("gemini-3.8-flash")
 key = api.set_api_key("chave-da-simulacao")
 saved = api.save_memory("# memória da simulação\\n")
 api._gemini.clear()
-print(json.dumps({"dir": str(config.DATA_DIR), "ok": [model["ok"], key["ok"], saved["ok"]]}))
+from robin.credentials import read_secret
+print(json.dumps({"dir": str(config.DATA_DIR), "ok": [model["ok"], key["ok"], saved["ok"]],
+                  "key": read_secret(config.ENV_API_KEY)}))
 """
     result = _run_robin(code, data_dir, ROBIN_MOCK="1")
 
     mock_dir = data_dir.resolve() / "mock"
     assert Path(result["dir"]) == mock_dir
     assert result["ok"] == [True, True, True]
-    assert dotenv_values(mock_dir / ".env") == {"GEMINI_MODEL": "gemini-3.8-flash", "GEMINI_API_KEY": "chave-da-simulacao"}
+    # A chave da simulação fica protegida na própria pasta mock\, nunca no .env.
+    assert dotenv_values(mock_dir / ".env") == {"GEMINI_MODEL": "gemini-3.8-flash"}
+    assert (mock_dir / "credenciais.bin").exists() and result["key"] == "chave-da-simulacao"
     assert (mock_dir / "memory.md").read_text(encoding="utf-8") == "# memória da simulação\n"
-    # Os dados reais ficaram intactos.
+    # Os dados reais ficaram intactos (nem migrados: a simulação não abre a pasta real).
     assert dotenv_values(data_dir / ".env") == {"GEMINI_API_KEY": "chave-real", "GEMINI_MODEL": "gemini-3.6-flash"}
+    assert not (data_dir / "credenciais.bin").exists()
     assert (data_dir / "memory.md").read_text(encoding="utf-8") == "# memória real\n"
 
 

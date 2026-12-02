@@ -1,7 +1,7 @@
-"""Diagnóstico do modo real: modelos disponíveis e envios curtos com a chave do .env.
+"""Diagnóstico do modo real: modelos disponíveis e envios curtos com a chave salva do app.
 
 Uso: .venv/Scripts/python scripts/smoke_real.py [--models a,b] [--variants a,b] [--repeat N] [--prompt TEXTO] [--no-list]
-A chave vem do .env da pasta de dados (robin.config.read_env()) e nunca é impressa (as mensagens passam por _safe(),
+A chave vem do armazenamento protegido da pasta de dados (robin.credentials.read_secret()) e nunca é impressa (as mensagens passam por _safe(),
 que a substitui).
 
 Modelos (padrão: o padrão do app, o 3.8-flash e a reserva). Opcional: --models gemini-4-argon.
@@ -45,6 +45,7 @@ from google import genai  # noqa: E402
 from google.genai import types  # noqa: E402
 
 from robin import datadir  # noqa: E402
+from robin.credentials import read_secret, read_supabase  # noqa: E402
 from robin.brain import LocalStore, StaleError  # noqa: E402
 from robin.supabase import CloudError, SupabaseClient, SupabaseStore  # noqa: E402
 from robin.config import (  # noqa: E402
@@ -54,7 +55,6 @@ from robin.config import (  # noqa: E402
     ENV_SUPABASE_KEY,
     ENV_SUPABASE_URL,
     FALLBACK_MODEL,
-    read_env,
 )
 from robin.gemini import GeminiService, _content_parts, _generate_config, _new_client, system_instruction  # noqa: E402
 
@@ -250,12 +250,10 @@ def run_brain(model: str) -> None:
 def run_supabase() -> None:
     """Supabase real: cria só itens com a etiqueta smoke-test e apaga todos eles no fim."""
     global _SUPABASE_KEY
-    env = read_env()
-    url = env.get(ENV_SUPABASE_URL, "").strip()
-    _SUPABASE_KEY = env.get(ENV_SUPABASE_KEY, "").strip()
+    url, _SUPABASE_KEY = read_supabase()
     _out("\n=== supabase ===")
     if not url or not _SUPABASE_KEY:
-        _out(f"  {ENV_SUPABASE_URL}/{ENV_SUPABASE_KEY} ausentes no .env: configure em Configurações.")
+        _out(f"  {ENV_SUPABASE_URL}/{ENV_SUPABASE_KEY} ausentes: configure em Configurações.")
         return
     gemini = GeminiService(emit=lambda *_: None, api_key=_KEY) if _KEY else None
     client = SupabaseClient(url, _SUPABASE_KEY)
@@ -381,9 +379,9 @@ def main() -> int:
     args = parser.parse_args()
 
     datadir.prepare()  # como o app: a primeira execução migra a chave e a memória antigas
-    _KEY = read_env().get(ENV_API_KEY, "").strip()
+    _KEY = read_secret(ENV_API_KEY)  # instalação ainda não migrada: lê do .env
     if not _KEY:
-        _out(f"{ENV_API_KEY} ausente no .env ({ENV_FILE}).")
+        _out(f"{ENV_API_KEY} não configurada (pasta de dados: {ENV_FILE.parent}).")
         return 1
     _out(f"SDK google-genai {genai.__version__}; chave carregada (não exibida).")
 

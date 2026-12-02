@@ -9,6 +9,7 @@ from dotenv import dotenv_values
 from google.genai import errors
 
 from robin.config import DEFAULT_MODEL, FALLBACK_MODEL
+from robin.credentials import read_secret
 from robin.gemini import _chat_models, _classify, _model_sort_key, _thinking_level
 from robin.mock import MockGeminiService
 
@@ -104,10 +105,9 @@ def test_25_no_env_migra_sozinho_para_a_reserva_e_grava_no_env(files, robin_api,
 
     assert events.of("onModelChanged") == [{"model": FALLBACK_MODEL, "previous": "gemini-2.5-pro", "reason": "fallback"}]
     assert not events.of("onError")
-    # Só o GEMINI_MODEL mudou; a chave e as outras variáveis ficaram.
-    assert dotenv_values(files.env) == {
-        "GEMINI_API_KEY": "chave-de-teste", "GEMINI_MODEL": FALLBACK_MODEL, "ROBIN_GIT_SYNC": "0",
-    }
+    # Só o GEMINI_MODEL mudou; as outras variáveis ficaram (a chave foi para o armazenamento protegido).
+    assert dotenv_values(files.env) == {"GEMINI_MODEL": FALLBACK_MODEL, "ROBIN_GIT_SYNC": "0"}
+    assert read_secret("GEMINI_API_KEY") == "chave-de-teste"
     assert robin_api().get_state()["model"] == FALLBACK_MODEL  # a próxima abertura já começa nele
 
 

@@ -64,7 +64,8 @@ Enquanto o chat usa uma pasta ou anexos, as ações de memória pelo chat ficam 
 
 ## Dados e privacidade
 
-- **No PC.** O núcleo, a memória, as conversas, as capturas e os pontos de retomada ficam em `%APPDATA%\Robin`. Use **Configurações → Abrir pasta** para encontrar seus dados. As chaves do Gemini e do Supabase ficam no arquivo `.env` da pasta de dados, em texto puro. Mantenha essa pasta privada.
+- **No PC.** O núcleo, a memória, as conversas, as capturas e os pontos de retomada ficam em `%APPDATA%\Robin`. Use **Configurações → Abrir pasta** para encontrar seus dados. As chaves do Gemini e do Supabase ficam em `credenciais.bin`, protegidas pelo Windows (DPAPI) e legíveis só pela sua conta neste PC. Mantenha essa pasta privada.
+- **Chaves ao atualizar ou trocar de PC.** Ao abrir esta versão, o Robin move as chaves que estavam em texto puro no `.env` para `credenciais.bin`, sem pedir que você as digite de novo. Depois disso, versões anteriores do Robin não encontram as chaves e pedem para configurá-las. Ao copiar a pasta de dados para outro usuário do Windows ou outro computador, configure as chaves novamente nas **Configurações**.
 - **No provedor.** Ao conversar, o provedor ativo recebe a mensagem e o contexto relevante, como o núcleo, trechos da memória e mensagens recentes. Também recebe os anexos enviados e os trechos que consulta da pasta selecionada. Respostas que citem esses trechos ficam no histórico. Com o Gemini, a busca por significado também pode enviar texto para calcular embeddings. [Termos da Gemini API](https://ai.google.dev/gemini-api/terms)
 - **Entre PCs.** O Supabase é opcional e sincroniza a memória e as conversas do Gemini no seu próprio projeto. As conversas do ChatGPT, as capturas e os pontos de retomada ficam no PC.
 
@@ -86,7 +87,7 @@ Reconecte ChatGPT ou Gemini para conversar. O histórico do ChatGPT pode ser con
 
 Na primeira conexão, as notas e tarefas locais são enviadas ao projeto. Se já houver um núcleo na nuvem, ele passa a ser usado e a cópia local é preservada. Apagar uma conversa sincronizada também a remove dos outros PCs.
 
-Para sincronizar apenas o núcleo pelo Git, use um repositório privado na própria pasta de dados e habilite **Sincronizar memória com Git** em Configurações. O Robin envia o `memory.md` ao salvar.
+Para sincronizar apenas o núcleo pelo Git, use um repositório privado na própria pasta de dados e habilite **Sincronizar memória com Git** em Configurações. O Robin faz commit só do `memory.md` ao salvar e envia ao branch remoto configurado; só envia commits que ele mesmo criou e registrou neste repositório. Se houver outros commits locais ainda não enviados (inclusive os de versões anteriores do Robin), se o branch não tiver upstream ou se o repositório mudar durante o envio, o commit fica no PC e o envio é suspenso com um aviso; nesse caso, envie com `git push` depois de conferir o histórico.
 
 ## Rodar pelo código-fonte
 
